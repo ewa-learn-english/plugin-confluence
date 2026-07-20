@@ -1,0 +1,4 @@
+interface:
+  display_name: "Confluence"
+  short_description: "Read and safely edit Confluence content"
+  default_prompt: "Use $confluence to find or update content in Confluence."

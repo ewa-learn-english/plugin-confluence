@@ -1,0 +1,20 @@
+{
+  "name": "plugin-confluence",
+  "version": "0.1.0",
+  "description": "Read and safely edit Confluence Cloud pages with preview-first workflows",
+  "author": {
+    "name": "plugin-confluence contributors"
+  },
+  "license": "MIT",
+  "keywords": ["confluence", "atlassian", "documentation", "adf"],
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "Confluence",
+    "shortDescription": "Read and safely edit Confluence Cloud pages",
+    "longDescription": "Connect to Confluence Cloud with API token authentication. Read pages, search, browse trees, list attachments and comments, and apply preview-first page edits with version and body-hash safety checks.",
+    "developerName": "plugin-confluence",
+    "category": "Productivity",
+    "capabilities": ["Read", "Write"],
+    "defaultPrompt": "Help me find or update content in Confluence using the confluence skill."
+  }
+}

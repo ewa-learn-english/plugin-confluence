@@ -1,0 +1,16 @@
+{
+  "name": "plugin-confluence",
+  "owner": {
+    "name": "plugin-confluence"
+  },
+  "metadata": {
+    "description": "Standalone Confluence Cloud plugin for Codex"
+  },
+  "plugins": [
+    {
+      "name": "plugin-confluence",
+      "source": ".",
+      "description": "Read and safely edit Confluence Cloud pages"
+    }
+  ]
+}
