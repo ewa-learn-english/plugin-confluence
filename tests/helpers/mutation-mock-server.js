@@ -1,5 +1,5 @@
 import http from 'node:http';
-import { adfValue } from './mock-server.js';
+import { adfValue, closeMockHttpServer } from './mock-server.js';
 
 const readBody = (request) => new Promise((resolve, reject) => {
   const chunks = [];
@@ -184,7 +184,7 @@ export const startMutationMockServer = ({ pages, comments = new Map() }) => {
       resolve({
         url: `http://127.0.0.1:${address.port}/wiki`,
         requests,
-        close: () => new Promise((res, rej) => server.close((err) => (err ? rej(err) : res()))),
+        close: () => closeMockHttpServer(server),
       });
     });
   });

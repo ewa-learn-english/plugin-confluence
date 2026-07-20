@@ -1,5 +1,14 @@
 import http from 'node:http';
 
+export const closeMockHttpServer = (server) => new Promise((resolve, reject) => {
+  if (typeof server.closeAllConnections === 'function') {
+    server.closeAllConnections();
+  } else if (typeof server.closeIdleConnections === 'function') {
+    server.closeIdleConnections();
+  }
+  server.close((error) => (error ? reject(error) : resolve()));
+});
+
 export const startMockConfluenceServer = (pages) => {
   const requests = [];
   const server = http.createServer(async (request, response) => {
@@ -50,7 +59,7 @@ export const startMockConfluenceServer = (pages) => {
       resolve({
         url: `http://127.0.0.1:${address.port}/wiki`,
         requests,
-        close: () => new Promise((res, rej) => server.close((err) => (err ? rej(err) : res()))),
+        close: () => closeMockHttpServer(server),
       });
     });
   });
