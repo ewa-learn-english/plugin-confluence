@@ -21,8 +21,7 @@ export const usage = `Usage:
   node ${scriptPath} materialize-edit PAGE_ID|URL [--space SPACE] --scope full|heading-section [--heading HEADING] [--heading-level LEVEL] --artifacts-dir PATH
   node ${scriptPath} edit-preview-file --materialize-dir PATH --after PATH [--summary SUMMARY] --artifacts-dir PATH
   node ${scriptPath} edit-show-diff --preview-dir PATH
-  node ${scriptPath} edit-apply --preview-dir PATH --artifacts-dir PATH
-  node ${scriptPath} apply-file-edit PAGE_ID|URL [--space SPACE] --after PATH --scope full|heading-section [--heading HEADING] [--summary SUMMARY] --immediate --artifacts-dir PATH
+  node ${scriptPath} edit-apply --preview-dir PATH
   node ${scriptPath} edit-rollback PAGE_ID|URL --range last|last:N|all [--space SPACE] --artifacts-dir PATH
   node ${scriptPath} help
 

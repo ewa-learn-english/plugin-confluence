@@ -22,7 +22,6 @@ import {
   editPreviewFileCommand,
   editShowDiffCommand,
   editApplyCommand,
-  applyFileEditCommand,
   editRollbackCommand,
   lifecyclePreviewCommand,
   lifecycleApplyCommand,
@@ -43,7 +42,9 @@ const main = async () => {
   }
 
   const handlers = {
-    doctor: () => doctorCommand(),
+    doctor: async () => {
+      process.exitCode = await doctorCommand();
+    },
     'read-url': () => readUrlCommand(args, usage),
     'read-page': () => readPageCommand(args, usage),
     tree: () => readPageTreeCommand(args, usage),
@@ -59,7 +60,6 @@ const main = async () => {
     'edit-preview-file': () => editPreviewFileCommand(args, usage),
     'edit-show-diff': () => editShowDiffCommand(args, usage),
     'edit-apply': () => editApplyCommand(args, usage),
-    'apply-file-edit': () => applyFileEditCommand(args, usage),
     'edit-rollback': () => editRollbackCommand(args, usage),
     'lifecycle-preview': () => lifecyclePreviewCommand(args, usage),
     'lifecycle-apply': () => lifecycleApplyCommand(args, usage),

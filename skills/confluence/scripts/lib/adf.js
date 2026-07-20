@@ -12,13 +12,14 @@ export const isJsonValue = (value) => {
   return Object.values(value).every((entry) => isJsonValue(entry));
 };
 
+const sortedKeys = (record) => [...Object.keys(record)].sort((left, right) => left.localeCompare(right));
+
 const stringifyCanonical = (value) => {
   if (Array.isArray(value)) {
     return `[${value.map((entry) => stringifyCanonical(entry)).join(',')}]`;
   }
   if (isRecord(value)) {
-    const entries = Object.keys(value)
-      .toSorted((left, right) => left.localeCompare(right))
+    const entries = sortedKeys(value)
       .map((key) => `${JSON.stringify(key)}:${stringifyCanonical(value[key])}`);
     return `{${entries.join(',')}}`;
   }
@@ -180,7 +181,7 @@ export const collectConfluenceOpaqueFingerprints = (value, path = []) => {
   const children = Array.isArray(value.content)
     ? value.content.flatMap((child, index) => collectConfluenceOpaqueFingerprints(child, [...path, 'content', String(index)]))
     : [];
-  return [...marks, ...children].toSorted((left, right) => left.localeCompare(right));
+  return [...marks, ...children].sort((left, right) => left.localeCompare(right));
 };
 
 const headingLevel = (value) => {
@@ -250,9 +251,11 @@ const confluenceBodyFromDocument = (document) => ({
   value: JSON.stringify(canonicalizeConfluenceNativeJson(document)),
 });
 
+const sortedFingerprintList = (values) => [...values].sort((a, b) => a.localeCompare(b));
+
 const sameFingerprints = (left, right) =>
-  JSON.stringify([...left].toSorted((a, b) => a.localeCompare(b)))
-  === JSON.stringify([...right].toSorted((a, b) => a.localeCompare(b)));
+  JSON.stringify(sortedFingerprintList(left))
+  === JSON.stringify(sortedFingerprintList(right));
 
 export const materializeConfluenceFileEdit = ({ baseBody, scope }) => {
   const parsed = parseAdfDocument(baseBody);

@@ -7,6 +7,16 @@ description: Read and safely edit Confluence Cloud pages with preview-first ADF 
 
 Connect to Confluence Cloud with `CONFLUENCE_BASE_URL`, `CONFLUENCE_EMAIL`, and `CONFLUENCE_API_TOKEN`. Run `doctor` first when configuration may be missing. Never print or commit secret values.
 
+## CLI path
+
+Installed skills must not assume the process cwd is the plugin repository. Resolve the helper script relative to this skill directory:
+
+```sh
+CONFLUENCE_CLI="$(cd "$(dirname "$0")/../scripts" && pwd)/confluence.js"
+```
+
+When this skill is loaded from `skills/confluence/SKILL.md`, `$0` refers to that file path. Always invoke `"$CONFLUENCE_CLI"` with absolute paths for `--output-dir`, `--artifacts-dir`, `--materialize-dir`, `--preview-dir`, and `--after`.
+
 ## Read workflows
 
 Use read commands to gather evidence under an explicit `--output-dir`:
@@ -17,26 +27,29 @@ Use read commands to gather evidence under an explicit `--output-dir`:
 
 ## Safe edit workflow
 
-Mutations require explicit preview artifact directories under `--artifacts-dir`:
+Page body edits are preview-first only:
 
-1. `materialize-edit` — capture base ADF for `full` or `heading-section` scope
-2. Edit `editable.adf.json` or provide `--after` ADF
-3. `edit-preview-file` — writes a preview directory and updates `journal.json`
+1. `materialize-edit --artifacts-dir PATH` — capture base ADF for `full` or `heading-section` scope
+2. Edit `editable.adf.json` or prepare a replacement `--after` ADF file
+3. `edit-preview-file --materialize-dir PATH --after PATH --artifacts-dir PATH` — writes a preview directory, records `artifactsDir` in `preview.json`, and updates `journal.json`
 4. `edit-show-diff --preview-dir PATH`
-5. `edit-apply --preview-dir PATH --artifacts-dir PATH` — refetches page, checks version/body hash, publishes, readback-verifies
+5. `edit-apply --preview-dir PATH` — reads `artifactsDir` from the preview manifest, refetches the page, checks version/body hash, publishes, readback-verifies, and updates the journal
 6. `edit-rollback PAGE --artifacts-dir PATH --range last|last:N|all` — restores journaled before bodies
 
-`apply-file-edit ... --immediate` still creates preview/readback artifacts locally before applying.
+Do not skip preview. There is no immediate-apply shortcut.
 
-Lifecycle writes use `lifecycle-preview` then `lifecycle-apply --preview-dir PATH`.
+Lifecycle writes use `lifecycle-preview --artifacts-dir PATH` then `lifecycle-apply --preview-dir PATH`.
 
 Comment writes: read `comments` first, then `comment-create`, `comment-reply`, or `comment-resolve` with the retained comments artifact.
 
 ## Helper
 
 ```sh
-node skills/confluence/scripts/confluence.js help
-node skills/confluence/scripts/confluence.js doctor
+CONFLUENCE_CLI="$(cd "$(dirname "$0")/../scripts" && pwd)/confluence.js"
+
+node "$CONFLUENCE_CLI" help
+node "$CONFLUENCE_CLI" doctor
+node "$CONFLUENCE_CLI" read-page PAGE_ID --space SPACE --output-dir /abs/artifacts/run
 ```
 
 ## ADF editing notes

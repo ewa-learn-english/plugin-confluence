@@ -4,7 +4,6 @@ import {
   fileEditScopeFromArguments,
   optionalOption,
   printJson,
-  requireFlag,
   requireOption,
 } from '../lib/args.js';
 import {
@@ -27,6 +26,7 @@ import {
   createPreviewId,
   readJournal,
   readPreviewArtifact,
+  requirePreviewArtifactsDir,
   upsertJournalEntry,
   writeJournal,
   writePreviewBundle,
@@ -43,7 +43,6 @@ import {
 } from '../lib/service.js';
 import { buildTextBody } from './read.js';
 import {
-  ConfluenceWriteVerificationError,
   verifyAcceptedWrite,
   writeReadbackArtifacts,
 } from '../lib/verification.js';
@@ -178,6 +177,7 @@ const createPreviewFromAfter = async (args, usage, { afterPath, materializeDir, 
     status: 'pending',
     materializeDir,
     editId: manifest.editId,
+    artifactsDir: path.resolve(artifactsDir),
   };
   await upsertJournalEntry(artifactsDir, entry);
   return entry;
@@ -284,69 +284,21 @@ const applyPreviewEntry = async ({ preview, service }) => {
 
 export const editApplyCommand = async (args, usage) => {
   const previewDir = path.resolve(requireOption(args, 'preview-dir', usage));
-  const artifactsDir = requireOption(args, 'artifacts-dir', usage);
   const preview = await readPreviewArtifact(previewDir);
+  const artifactsDir = requirePreviewArtifactsDir(preview, previewDir);
   const service = createConfluenceService(createServiceSettings());
   const applied = await applyPreviewEntry({ preview: { ...preview, previewDir }, service });
   await upsertJournalEntry(artifactsDir, applied);
-  await fs.writeFile(path.join(previewDir, 'preview.json'), `${JSON.stringify(applied, undefined, 2)}\n`);
+  await fs.writeFile(path.join(previewDir, 'preview.json'), `${JSON.stringify({ ...applied, artifactsDir }, undefined, 2)}\n`);
   printJson({
     status: 'ok',
     action: 'edit-apply',
     previewId: applied.previewId,
     previewDir,
+    artifactsDir,
     resultingVersionNumber: applied.resultingVersionNumber,
     verificationMode: applied.verificationMode,
-    ...previewWorkflowFields(applied),
-  });
-};
-
-export const applyFileEditCommand = async (args, usage) => {
-  requireFlag(args, 'immediate', usage);
-  const artifactsDir = requireOption(args, 'artifacts-dir', usage);
-  const service = createConfluenceService(createServiceSettings());
-  const locator = locatorFromArgument(service, args, usage);
-  const scope = fileEditScopeFromArguments(args, usage);
-  const afterPath = path.resolve(requireOption(args, 'after', usage));
-  const page = await readNativePage({ locator, service });
-  await assertNoUnsafeDraft({ locator, page, service });
-  const baseBody = nativeBodyFromPage(page);
-  const replacementBody = await nativeBodyFromAdfArtifact(afterPath);
-  const validation = validateConfluenceFileEdit({ baseBody, replacementBody, scope });
-  if (!validation.ok) {
-    throw new Error(`Confluence file preview validation failed: ${validation.issues.map((entry) => entry.message).join('; ')}`);
-  }
-  const previewId = createPreviewId({
-    pageId: page.pageId,
-    summary: optionalOption(args, 'summary') ?? 'Immediate file-like Confluence edit',
-    versionNumber: requireVersionNumber(page),
-  });
-  const previewDir = path.join(path.resolve(artifactsDir), 'previews', previewId);
-  const preview = await writePreviewBundle({
-    previewId,
-    previewDir,
-    artifactsDir,
-    page: previewPageMetadata(page),
-    beforeBody: baseBody,
-    afterBody: validation.body,
-    beforeBodyHash: validation.beforeBodyHash,
-    afterBodyHash: validation.afterBodyHash,
-    beforeText: validation.beforeText,
-    afterText: validation.afterText,
-    editScope: scope,
-    summary: optionalOption(args, 'summary') ?? 'Immediate file-like Confluence edit',
-    validation,
-  });
-  const applied = await applyPreviewEntry({ preview: { ...preview, previewDir }, service });
-  await upsertJournalEntry(artifactsDir, applied);
-  await fs.writeFile(path.join(previewDir, 'preview.json'), `${JSON.stringify(applied, undefined, 2)}\n`);
-  printJson({
-    status: 'ok',
-    action: 'apply-file-edit',
-    previewId: applied.previewId,
-    previewDir,
-    resultingVersionNumber: applied.resultingVersionNumber,
-    ...previewWorkflowFields(applied),
+    ...previewWorkflowFields({ ...applied, artifactsDir }),
   });
 };
 

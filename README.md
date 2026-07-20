@@ -18,24 +18,33 @@ Set these environment variables (never commit token values):
 | `CONFLUENCE_EMAIL` | Atlassian account email |
 | `CONFLUENCE_API_TOKEN` | API token from Atlassian account settings |
 
-Check configuration without revealing secrets:
+Check configuration without revealing secrets (`doctor` exits non-zero when required variables are missing):
 
 ```sh
 npm run doctor
-# or
+```
+
+When working from this repository root:
+
+```sh
 node skills/confluence/scripts/confluence.js doctor
 ```
 
 ## Local installation
 
+Run these commands from the **repository root**. Do not point them at nested manifest directories such as `.codex-plugin` or `.claude-plugin`.
+
 ### Codex
 
-Install from this repository path using the Codex plugin marketplace metadata:
+```sh
+codex plugin marketplace add .
+codex plugin add plugin-confluence@plugin-confluence
+```
 
-- Plugin manifest: `.codex-plugin/plugin.json`
-- Marketplace entry: `.agents/plugins/marketplace.json` (single plugin, `source: "."`)
+Manifest: `.codex-plugin/plugin.json`  
+Marketplace catalog: `.agents/plugins/marketplace.json`
 
-Use your Codex CLI/plugin tooling to load the marketplace locally. Validation (when the Codex validator is available):
+Validation (when the Codex validators are available):
 
 ```sh
 python3 ~/.codex/skills/.system/plugin-creator/scripts/validate_plugin.py .
@@ -44,12 +53,17 @@ python3 ~/.codex/skills/.system/skill-creator/scripts/quick_validate.py skills/c
 
 ### Claude Code
 
-- Plugin manifest: `.claude-plugin/plugin.json`
-- Marketplace entry: `.claude-plugin/marketplace.json`
+```sh
+claude plugin marketplace add .
+claude plugin install plugin-confluence@plugin-confluence
+```
 
-Install from the repo root with Claude Code plugin commands supported by your Claude CLI version.
+Manifest: `.claude-plugin/plugin.json`  
+Marketplace catalog: `.claude-plugin/marketplace.json`
 
 ## CLI usage
+
+When the skill is installed, resolve the CLI relative to the loaded skill directory (see `skills/confluence/SKILL.md`). The examples below assume you are at the **repository root**.
 
 Entry point:
 
@@ -75,6 +89,8 @@ node skills/confluence/scripts/confluence.js tree 123456 --space DEMO --output-d
 
 ### Safe edit example
 
+Preview-first workflow only: `materialize-edit` → `edit-preview-file` → `edit-apply`.
+
 ```sh
 ARTIFACTS=./artifacts/confluence-edits
 
@@ -93,8 +109,7 @@ node skills/confluence/scripts/confluence.js edit-show-diff \
   --preview-dir "$ARTIFACTS/previews/preview-..."
 
 node skills/confluence/scripts/confluence.js edit-apply \
-  --preview-dir "$ARTIFACTS/previews/preview-..." \
-  --artifacts-dir "$ARTIFACTS"
+  --preview-dir "$ARTIFACTS/previews/preview-..."
 ```
 
 Rollback (when the latest applied edit matches current page state):
@@ -106,8 +121,8 @@ node skills/confluence/scripts/confluence.js edit-rollback 123456 --space DEMO \
 
 ## Safety model
 
-- **Preview-first** by default; `apply-file-edit --immediate` still records preview/readback artifacts locally.
-- **Apply** refetches the live page, requires matching base **version** and **body hash**, validates ADF, publishes one version, then **readback-verifies** the result.
+- **Preview-first only** — materialize, preview, then apply; no immediate-apply shortcut.
+- **Apply** reads `artifactsDir` from the preview manifest, refetches the live page, requires matching base **version** and **body hash**, validates ADF, publishes one version, then **readback-verifies** the result.
 - **Rollback** only restores journaled before-bodies for contiguous applied edits in `--artifacts-dir`.
 - **Draft guard** blocks apply/rollback when Confluence has a non-equivalent unpublished draft.
 - **No hidden state**: previews, journals, and readback files live only in directories you pass explicitly.

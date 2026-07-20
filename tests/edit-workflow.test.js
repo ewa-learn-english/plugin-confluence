@@ -43,7 +43,7 @@ test('preview apply rollback workflow uses explicit artifact directories', async
     assert.match(diff.diff, /After edit/u);
 
     const applied = parseJsonStdout(await runCli([
-      'edit-apply', '--preview-dir', preview.previewDir, '--artifacts-dir', artifactsDir,
+      'edit-apply', '--preview-dir', preview.previewDir,
     ], env));
     assert.equal(applied.action, 'edit-apply');
     assert.equal(applied.resultingVersionNumber, 2);
@@ -81,7 +81,7 @@ test('apply rejects stale preview when page version changed', async () => {
     ], env));
     page.applyUpdate({ body: { representation: 'atlas_doc_format', value: adfValue('External change') } });
     const failed = parseJsonStdout(await runCli([
-      'edit-apply', '--preview-dir', preview.previewDir, '--artifacts-dir', artifactsDir,
+      'edit-apply', '--preview-dir', preview.previewDir,
     ], env));
     assert.equal(failed.status, 'failed');
     assert.match(failed.reason, /changed from v1 to v2/u);

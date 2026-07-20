@@ -1,15 +1,20 @@
 {
   "name": "plugin-confluence",
-  "owner": {
-    "name": "plugin-confluence"
-  },
-  "metadata": {
-    "description": "Standalone Confluence Cloud plugin for Codex"
+  "interface": {
+    "displayName": "Confluence"
   },
   "plugins": [
     {
       "name": "plugin-confluence",
-      "source": ".",
+      "source": {
+        "source": "local",
+        "path": "."
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Productivity",
       "description": "Read and safely edit Confluence Cloud pages"
     }
   ]

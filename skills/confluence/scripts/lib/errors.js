@@ -44,13 +44,19 @@ export const failurePayload = ({ errorMessage }) => {
 export const previewWorkflowFields = (entry) => ({
   summaryPath: entry.summaryPath,
   previewDir: entry.previewDir ?? entry.previewPath?.replace(/\/preview\.json$/u, ''),
+  ...(entry.artifactsDir === undefined ? {} : { artifactsDir: entry.artifactsDir }),
   workflow: {
     defaultWritePath: 'preview_first',
     humanSummary: `Preview ${entry.previewId} is ${entry.status} for "${entry.pageTitle}". Show the diff, apply with --preview-dir, or roll back applied edits from the artifacts directory.`,
     nextActions: {
       showDiff: { command: 'edit-show-diff', previewDir: entry.previewDir ?? entry.previewPath?.replace(/\/preview\.json$/u, '') },
       applyPreview: { command: 'edit-apply', previewDir: entry.previewDir ?? entry.previewPath?.replace(/\/preview\.json$/u, '') },
-      rollbackLastEdit: { command: 'edit-rollback', pageId: entry.pageId, range: 'last' },
+      rollbackLastEdit: {
+        command: 'edit-rollback',
+        pageId: entry.pageId,
+        range: 'last',
+        ...(entry.artifactsDir === undefined ? {} : { artifactsDir: entry.artifactsDir }),
+      },
     },
   },
 });

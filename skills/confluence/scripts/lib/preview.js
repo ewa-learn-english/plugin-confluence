@@ -48,6 +48,17 @@ export const readPreviewArtifact = async (previewDir) => {
   return JSON.parse(raw);
 };
 
+export const requirePreviewArtifactsDir = (preview, previewDir) => {
+  const resolvedPreviewDir = path.resolve(previewDir);
+  if (typeof preview.previewDir === 'string' && path.resolve(preview.previewDir) !== resolvedPreviewDir) {
+    throw new Error('Preview directory does not match preview.json previewDir.');
+  }
+  if (typeof preview.artifactsDir !== 'string' || preview.artifactsDir.trim().length === 0) {
+    throw new Error('Preview manifest is missing artifactsDir; recreate the preview with edit-preview-file.');
+  }
+  return path.resolve(preview.artifactsDir);
+};
+
 const lineDiff = (beforeLines, afterLines) => {
   const lcs = Array.from({ length: beforeLines.length + 1 }, () =>
     Array.from({ length: afterLines.length + 1 }, () => 0));
@@ -147,6 +158,7 @@ export const writePreviewBundle = async (input) => {
     kind: 'confluence-preview',
     previewId: input.previewId,
     previewDir,
+    artifactsDir: path.resolve(input.artifactsDir),
     pageId: input.page.pageId,
     pageTitle: input.page.pageTitle,
     ...(input.page.pageUrl === undefined ? {} : { pageUrl: input.page.pageUrl }),

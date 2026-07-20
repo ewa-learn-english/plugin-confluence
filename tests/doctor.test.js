@@ -8,7 +8,7 @@ test('doctor reports missing configuration without secrets', async () => {
     CONFLUENCE_EMAIL: '',
     CONFLUENCE_API_TOKEN: '',
   });
-  assert.equal(result.status, 0);
+  assert.equal(result.status, 1);
   const payload = parseJsonStdout(result);
   assert.equal(payload.action, 'doctor');
   assert.equal(payload.status, 'missing_configuration');
@@ -30,6 +30,7 @@ test('doctor reports ok when env is configured', async () => {
     CONFLUENCE_EMAIL: 'user@example.com',
     CONFLUENCE_API_TOKEN: 'secret-token',
   });
+  assert.equal(result.status, 0);
   const payload = parseJsonStdout(result);
   assert.equal(payload.status, 'ok');
   assert.equal(payload.configured.baseUrl, true);
