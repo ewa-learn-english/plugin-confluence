@@ -142,18 +142,6 @@ export const confluenceFetchJson = async (settings, request) => {
   return JSON.parse(text);
 };
 
-export const confluenceFetchOptionalJson = async (settings, request) => {
-  const url = createConfluenceUrl(settings, request);
-  const response = await confluenceFetch(settings, url, {
-    method: request.method,
-    headers: request.body === undefined ? undefined : { 'Content-Type': 'application/json' },
-    body: request.body === undefined ? undefined : JSON.stringify(request.body),
-  });
-  const text = await response.text();
-  if (text.trim().length === 0) return undefined;
-  return JSON.parse(text);
-};
-
 export const confluenceFetchBytesFromDownloadUrl = async (settings, request) => {
   const url = createConfluenceDownloadUrl(settings, request.url);
   const response = await confluenceFetch(settings, url, { method: 'GET' });

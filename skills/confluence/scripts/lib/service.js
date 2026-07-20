@@ -2,7 +2,6 @@ import {
   confluenceFetchBytesFromDownloadUrl,
   confluenceFetchJson,
   confluenceFetchMultipartJson,
-  confluenceFetchOptionalJson,
 } from './api.js';
 import {
   normalizeConfluenceAttachments,
@@ -442,7 +441,7 @@ export const createConfluenceService = (settings) => ({
     const locator = resolvedLocator(settings, request.locator);
     const mutationPayloads = [];
     for (const label of request.labels) {
-      const payload = await confluenceFetchOptionalJson(settings, {
+      const payload = await confluenceFetchJson(settings, {
         method: 'DELETE',
         api: 'rest',
         path: `/content/${encodeURIComponent(locator.pageId)}/label`,
@@ -503,7 +502,7 @@ export const createConfluenceService = (settings) => ({
     if (source.pageId === targetParent.pageId) {
       throw new Error('Confluence page cannot be moved under itself.');
     }
-    const movePayload = await confluenceFetchOptionalJson(settings, {
+    const movePayload = await confluenceFetchJson(settings, {
       method: 'PUT',
       api: 'rest',
       path: `/content/${encodeURIComponent(source.pageId)}/move/append/${encodeURIComponent(targetParent.pageId)}`,

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { Buffer } from 'node:buffer';
 import test from 'node:test';
 import { createServiceSettings } from '../skills/confluence/scripts/lib/config.js';
 import { createConfluenceService } from '../skills/confluence/scripts/lib/service.js';
@@ -14,6 +15,13 @@ const testEnv = (baseUrl) => ({
   CONFLUENCE_EMAIL: 'user@example.com',
   CONFLUENCE_API_TOKEN: 'token',
 });
+
+const expectedAuthorizationHeader = () =>
+  `Basic ${Buffer.from('user@example.com:token').toString('base64')}`;
+
+const assertAuthorizedRequest = (request) => {
+  assert.equal(request.headers.authorization, expectedAuthorizationHeader());
+};
 
 const withService = async (baseUrl, run) => {
   const previous = {
@@ -151,6 +159,7 @@ test('movePage uses rest move append and verifies parentId readback', async () =
         entry.method === 'PUT'
         && entry.pathname === '/wiki/rest/api/content/source-1/move/append/target-1');
       assert.ok(move);
+      assertAuthorizedRequest(move);
       assert.ok(!server.requests.some((entry) => entry.pathname === '/wiki/api/v2/pages/source-1/move'));
     });
   } finally {
@@ -188,6 +197,7 @@ test('removePageLabels sends one name query with prefix:name', async () => {
       });
       const deletes = server.requests.filter((entry) => entry.method === 'DELETE');
       assert.equal(deletes.length, 2);
+      for (const entry of deletes) assertAuthorizedRequest(entry);
       assert.equal(deletes[0].query.name, 'global:release');
       assert.equal(deletes[0].query.prefix, undefined);
       assert.equal(deletes[1].query.name, 'draft');

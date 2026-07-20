@@ -63,6 +63,9 @@ export const startMutationMockServer = ({ pages, comments = new Map() }) => {
       pathname: url.pathname,
       search: url.search,
       query: Object.fromEntries(url.searchParams.entries()),
+      headers: Object.fromEntries(
+        Object.entries(request.headers).map(([key, value]) => [key.toLowerCase(), value]),
+      ),
       body,
     });
 
