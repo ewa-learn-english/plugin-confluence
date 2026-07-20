@@ -36,7 +36,7 @@ Page body edits are preview-first only:
 5. `edit-apply --preview-dir PATH` — reads `artifactsDir` from the preview manifest, refetches the page, checks version/body hash, publishes, readback-verifies, and updates the journal
 6. `edit-rollback PAGE --artifacts-dir PATH --range last|last:N|all` — restores journaled before bodies
 
-Do not skip preview. There is no immediate-apply shortcut.
+Always materialize and preview before apply.
 
 Lifecycle writes use `lifecycle-preview --artifacts-dir PATH` then `lifecycle-apply --preview-dir PATH`.
 

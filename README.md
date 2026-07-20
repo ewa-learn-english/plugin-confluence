@@ -121,7 +121,7 @@ node skills/confluence/scripts/confluence.js edit-rollback 123456 --space DEMO \
 
 ## Safety model
 
-- **Preview-first only** — materialize, preview, then apply; no immediate-apply shortcut.
+- **Preview-first** — materialize, preview, then apply.
 - **Apply** reads `artifactsDir` from the preview manifest, refetches the live page, requires matching base **version** and **body hash**, validates ADF, publishes one version, then **readback-verifies** the result.
 - **Rollback** only restores journaled before-bodies for contiguous applied edits in `--artifacts-dir`.
 - **Draft guard** blocks apply/rollback when Confluence has a non-equivalent unpublished draft.
