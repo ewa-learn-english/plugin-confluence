@@ -53,6 +53,8 @@ export const normalizeConfluencePageReadResult = (payload, input) => {
     title,
     sourceUrl,
     status: requireString(page.status, 'page status'),
+    ...(optionalString(page.parentId) === undefined ? {} : { parentId: optionalString(page.parentId) }),
+    ...(optionalString(page.ownerId) === undefined ? {} : { ownerId: optionalString(page.ownerId) }),
     ...normalizedVersionMetadata(version),
     bodyFormat: input.bodyFormat,
     bodyValue: requirePageBodyValue(page, input.bodyFormat),

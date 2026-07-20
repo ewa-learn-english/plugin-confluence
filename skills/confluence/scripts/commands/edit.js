@@ -407,7 +407,6 @@ export const lifecyclePreviewCommand = async (args, usage) => {
   } else if (operation === 'move-page') {
     preview.request = {
       targetParent: requireOption(args, 'target-parent', usage),
-      ...(optionalOption(args, 'target-space') === undefined ? {} : { targetSpaceKey: optionalOption(args, 'target-space') }),
     };
   } else if (operation === 'set-page-owner') {
     preview.request = { ownerId: requireOption(args, 'owner-id', usage) };
@@ -445,7 +444,6 @@ export const lifecycleApplyCommand = async (args, usage) => {
     result = await service.movePage({
       locator,
       targetParent: { pageId: preview.request.targetParent },
-      ...(preview.request.targetSpaceKey === undefined ? {} : { targetSpaceKey: preview.request.targetSpaceKey }),
     });
   } else if (preview.operation === 'set-page-owner') {
     result = await service.setPageOwner({ locator, ownerId: preview.request.ownerId });

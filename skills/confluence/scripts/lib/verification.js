@@ -90,5 +90,3 @@ export const writeReadbackArtifacts = async ({ bodyHash, previewDir, page, readb
   ]);
   return { readbackBodyPath, readbackPath };
 };
-
-export { ConfluenceWriteVerificationError };

@@ -4,9 +4,6 @@ import { formatConfluenceNativeJson, hashConfluenceNativeJson } from './adf.js';
 
 export const JOURNAL_FILENAME = 'journal.json';
 
-export const previewDirectoryFromId = (artifactsDir, previewId) =>
-  path.join(path.resolve(artifactsDir), 'previews', previewId);
-
 export const readJournal = async (artifactsDir) => {
   const journalPath = path.join(path.resolve(artifactsDir), JOURNAL_FILENAME);
   try {

@@ -44,17 +44,6 @@ export const cloneJson = (value) => structuredClone(value);
 export const mutableContent = (document) =>
   Array.isArray(document.content) ? document.content : undefined;
 
-const GENERATABLE_NODE_TYPES = new Set([
-  'doc', 'text', 'paragraph', 'heading', 'hardBreak', 'bulletList', 'orderedList', 'listItem',
-  'codeBlock', 'blockquote', 'rule', 'panel', 'expand', 'table', 'tableRow', 'tableCell', 'tableHeader',
-  'status', 'date', 'mediaSingle', 'media', 'mention', 'emoji',
-]);
-
-const GENERATABLE_MARK_TYPES = new Set([
-  'strong', 'em', 'underline', 'strike', 'code', 'link', 'textColor', 'backgroundColor',
-  'subsup', 'fontSize',
-]);
-
 const EDITABLE_NODE_TYPES = new Set([
   'bulletList', 'codeBlock', 'doc', 'hardBreak', 'heading', 'listItem', 'orderedList', 'paragraph', 'text',
 ]);

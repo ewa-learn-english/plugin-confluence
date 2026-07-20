@@ -2,7 +2,7 @@ export const expectedRollbackCurrentBodyHash = (entry) =>
   entry.resultingBodyHash ?? entry.afterBodyHash;
 
 export const selectedRollbackEntries = (entries, range) => {
-  const applied = entries.filter((entry) => entry.status === 'applied' || entry.status === 'applied_unverified');
+  const applied = entries.filter((entry) => entry.status === 'applied');
   if (range === 'all') return applied;
   if (range === 'last') return applied.slice(-1);
   const match = /^last:(\d+)$/u.exec(range);

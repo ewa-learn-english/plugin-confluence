@@ -2,9 +2,11 @@ import {
   confluenceFetchBytesFromDownloadUrl,
   confluenceFetchJson,
   confluenceFetchMultipartJson,
+  confluenceFetchOptionalJson,
 } from './api.js';
 import {
   normalizeConfluenceAttachments,
+  normalizeConfluenceCommentItem,
   normalizeConfluencePageComments,
   normalizeConfluencePageHistory,
   normalizeConfluencePageReadResult,
@@ -53,6 +55,61 @@ const fetchPagedTree = async (settings, path, query) => {
   }
   return { nodes, nextCursor };
 };
+
+const assertIdentifier = (value, label) => {
+  const normalized = String(value).trim();
+  if (normalized.length === 0) {
+    throw new Error(`Confluence ${label} is required.`);
+  }
+  return normalized;
+};
+
+const labelQueryName = (label) =>
+  label.prefix === undefined ? label.name : `${label.prefix}:${label.name}`;
+
+const assertCurrentPage = (page) => {
+  if (page.status !== 'current') {
+    throw new Error(`Confluence lifecycle writes support current pages only; received status ${JSON.stringify(page.status)}.`);
+  }
+};
+
+const readCommentForMutation = async (settings, { bodyFormat, commentId, kind, pageId }) => {
+  const payload = await confluenceFetchJson(settings, {
+    method: 'GET',
+    api: 'v2',
+    path: `/${kind}-comments/${encodeURIComponent(commentId)}`,
+    query: { 'body-format': bodyFormat },
+  });
+  const comment = normalizeConfluenceCommentItem(payload, { bodyFormat, kind, pageId });
+  if (comment.commentId !== commentId) {
+    throw new TypeError(`Expected Confluence ${kind} comment id ${JSON.stringify(commentId)} but received ${JSON.stringify(comment.commentId)}.`);
+  }
+  return comment;
+};
+
+const updatePageBodyPayload = ({
+  body,
+  expectedCurrentVersionNumber,
+  message,
+  minorEdit,
+  ownerId,
+  page,
+  title,
+}) => ({
+  id: page.pageId,
+  status: page.status,
+  title,
+  body: {
+    representation: body.representation,
+    value: body.value,
+  },
+  ...(ownerId === undefined ? {} : { ownerId }),
+  version: {
+    number: expectedCurrentVersionNumber + 1,
+    ...(message === undefined ? {} : { message }),
+    ...(minorEdit === undefined ? {} : { minorEdit }),
+  },
+});
 
 export const createConfluenceService = (settings) => ({
   parsePageUrl: (url) => parseConfluencePageUrl(settings.config, url),
@@ -245,65 +302,102 @@ export const createConfluenceService = (settings) => ({
   },
   createFooterComment: async (request) => {
     const locator = resolvedLocator(settings, request.locator);
+    const pageId = assertIdentifier(locator.pageId, 'page id');
+    const body = request.body;
+    if (body.value.trim().length === 0) {
+      throw new Error('Confluence comment body is required.');
+    }
     const payload = await confluenceFetchJson(settings, {
       method: 'POST',
       api: 'v2',
-      path: `/pages/${encodeURIComponent(locator.pageId)}/footer-comments`,
+      path: '/footer-comments',
       body: {
+        pageId,
         body: {
-          representation: request.body.representation,
-          value: request.body.value,
+          representation: body.representation,
+          value: body.value,
         },
       },
     });
-    return normalizeConfluencePageComments({
-      bodyFormat: request.body.representation,
-      footerPayload: { results: [payload] },
-      inlinePayload: { results: [] },
-      pageId: locator.pageId,
-    }).comments[0];
+    return normalizeConfluenceCommentItem(payload, {
+      bodyFormat: body.representation,
+      kind: 'footer',
+      pageId,
+    });
   },
   replyToFooterComment: async (request) => {
     const locator = resolvedLocator(settings, request.locator);
+    const pageId = assertIdentifier(locator.pageId, 'page id');
+    const parentCommentId = assertIdentifier(request.parentCommentId, 'parent comment id');
+    const body = request.body;
+    if (body.value.trim().length === 0) {
+      throw new Error('Confluence comment body is required.');
+    }
+    await readCommentForMutation(settings, {
+      bodyFormat: body.representation,
+      commentId: parentCommentId,
+      kind: 'footer',
+      pageId,
+    });
     const payload = await confluenceFetchJson(settings, {
       method: 'POST',
       api: 'v2',
-      path: `/footer-comments/${encodeURIComponent(request.parentCommentId)}/children`,
+      path: '/footer-comments',
       body: {
+        parentCommentId,
         body: {
-          representation: request.body.representation,
-          value: request.body.value,
+          representation: body.representation,
+          value: body.value,
         },
       },
     });
-    return normalizeConfluencePageComments({
-      bodyFormat: request.body.representation,
-      footerPayload: { results: [payload] },
-      inlinePayload: { results: [] },
-      pageId: locator.pageId,
-    }).comments[0];
+    return normalizeConfluenceCommentItem(payload, {
+      bodyFormat: body.representation,
+      kind: 'footer',
+      pageId,
+    });
   },
   resolveComment: async (request) => {
+    if (request.kind === 'footer') {
+      throw new Error('Confluence footer comment resolve is unsupported because no verified non-destructive footer resolve operation is available.');
+    }
     const locator = resolvedLocator(settings, request.locator);
-    if (request.kind !== 'inline') {
-      throw new Error('Footer comment resolve is not supported by Confluence Cloud API.');
+    const pageId = assertIdentifier(locator.pageId, 'page id');
+    const commentId = assertIdentifier(request.commentId, 'comment id');
+    const expectedCurrentVersionNumber = request.expectedCurrentVersionNumber;
+    if (!Number.isInteger(expectedCurrentVersionNumber) || expectedCurrentVersionNumber < 1) {
+      throw new Error('Confluence comment expected current version number must be a positive integer.');
+    }
+    const bodyFormat = request.bodyFormat ?? 'storage';
+    const currentComment = await readCommentForMutation(settings, {
+      bodyFormat,
+      commentId,
+      kind: 'inline',
+      pageId,
+    });
+    if (currentComment.versionNumber !== expectedCurrentVersionNumber) {
+      throw new Error(
+        `Confluence inline comment ${JSON.stringify(commentId)} version ${currentComment.versionNumber ?? 'unknown'}`
+        + ` does not match expected current version ${expectedCurrentVersionNumber}.`,
+      );
     }
     const payload = await confluenceFetchJson(settings, {
       method: 'PUT',
       api: 'v2',
-      path: `/inline-comments/${encodeURIComponent(request.commentId)}`,
+      path: `/inline-comments/${encodeURIComponent(commentId)}`,
       body: {
-        version: { number: request.expectedCurrentVersionNumber + 1 },
-        ...(request.message === undefined ? {} : { version: { number: request.expectedCurrentVersionNumber + 1, message: request.message } }),
         resolved: true,
+        version: {
+          number: expectedCurrentVersionNumber + 1,
+          ...(request.message === undefined ? {} : { message: request.message }),
+        },
       },
     });
-    return normalizeConfluencePageComments({
-      bodyFormat: request.bodyFormat ?? 'storage',
-      footerPayload: { results: [] },
-      inlinePayload: { results: [payload] },
-      pageId: locator.pageId,
-    }).comments[0];
+    return normalizeConfluenceCommentItem(payload, {
+      bodyFormat,
+      kind: 'inline',
+      pageId,
+    });
   },
   createPage: async (request) => {
     const parent = await createConfluenceService(settings).readPage({
@@ -346,64 +440,136 @@ export const createConfluenceService = (settings) => ({
   },
   removePageLabels: async (request) => {
     const locator = resolvedLocator(settings, request.locator);
+    const mutationPayloads = [];
     for (const label of request.labels) {
-      await confluenceFetchJson(settings, {
+      const payload = await confluenceFetchOptionalJson(settings, {
         method: 'DELETE',
         api: 'rest',
         path: `/content/${encodeURIComponent(locator.pageId)}/label`,
-        query: { name: label.name, ...(label.prefix === undefined ? {} : { prefix: label.prefix }) },
+        query: { name: labelQueryName(label) },
       });
+      mutationPayloads.push(payload);
     }
-    return { pageId: locator.pageId, labels: request.labels, raw: {} };
+    return { pageId: locator.pageId, labels: request.labels, raw: mutationPayloads };
   },
   renamePageTitle: async (request) => {
-    const page = await createConfluenceService(settings).readPage({
-      locator: request.locator,
-      bodyFormat: request.bodyFormat ?? 'atlas_doc_format',
+    const locator = resolvedLocator(settings, request.locator);
+    const bodyFormat = request.bodyFormat ?? 'atlas_doc_format';
+    const service = createConfluenceService(settings);
+    const current = await service.readPage({
+      locator,
+      bodyFormat,
       includeVersions: true,
     });
-    return createConfluenceService(settings).updatePage({
-      pageId: page.pageId,
-      title: request.title,
-      status: page.status,
-      body: { representation: page.bodyFormat, value: page.bodyValue },
-      expectedCurrentVersionNumber: page.versionNumber,
-      message: request.message,
+    assertCurrentPage(current);
+    const body = { representation: current.bodyFormat, value: current.bodyValue };
+    const title = assertIdentifier(request.title, 'new page title');
+    const expectedCurrentVersionNumber = requireVersionNumber(current);
+    await confluenceFetchJson(settings, {
+      method: 'PUT',
+      api: 'v2',
+      path: `/pages/${encodeURIComponent(current.pageId)}`,
+      query: { 'body-format': body.representation },
+      body: updatePageBodyPayload({
+        body,
+        expectedCurrentVersionNumber,
+        message: request.message,
+        minorEdit: request.minorEdit,
+        page: current,
+        title,
+      }),
     });
+    const readback = await service.readPage({
+      locator: { pageId: current.pageId, ...(current.spaceKey === undefined ? {} : { spaceKey: current.spaceKey }) },
+      bodyFormat,
+      includeVersions: true,
+    });
+    if (readback.title !== title) {
+      throw new Error(`Confluence page title readback did not match ${JSON.stringify(title)}.`);
+    }
+    if (readback.bodyValue !== body.value) {
+      throw new Error(`Confluence page ${JSON.stringify(current.pageId)} body changed during title rename readback.`);
+    }
+    return normalizeConfluencePageUpdateResult(readback.raw, bodyFormat);
   },
   movePage: async (request) => {
-    const locator = resolvedLocator(settings, request.locator);
-    const targetParent = resolvedLocator(settings, request.targetParent);
-    const payload = await confluenceFetchJson(settings, {
+    const service = createConfluenceService(settings);
+    const sourceLocator = resolvedLocator(settings, request.locator);
+    const targetParentLocator = resolvedLocator(settings, request.targetParent);
+    const source = await service.readPage({ locator: sourceLocator, includeVersions: true });
+    const targetParent = await service.readPage({ locator: targetParentLocator, includeVersions: true });
+    assertCurrentPage(source);
+    assertCurrentPage(targetParent);
+    if (source.pageId === targetParent.pageId) {
+      throw new Error('Confluence page cannot be moved under itself.');
+    }
+    const movePayload = await confluenceFetchOptionalJson(settings, {
       method: 'PUT',
-      api: 'v2',
-      path: `/pages/${encodeURIComponent(locator.pageId)}/move`,
-      body: {
-        parentId: targetParent.pageId,
-        ...(request.targetSpaceKey === undefined ? {} : { spaceKey: request.targetSpaceKey }),
-      },
+      api: 'rest',
+      path: `/content/${encodeURIComponent(source.pageId)}/move/append/${encodeURIComponent(targetParent.pageId)}`,
     });
-    return { pageId: locator.pageId, targetParentId: targetParent.pageId, raw: payload };
-  },
-  setPageOwner: async (request) => {
-    const page = await createConfluenceService(settings).readPage({
-      locator: request.locator,
-      bodyFormat: request.bodyFormat ?? 'atlas_doc_format',
+    const readback = await service.readPage({
+      locator: { pageId: source.pageId, ...(source.spaceKey === undefined ? {} : { spaceKey: source.spaceKey }) },
       includeVersions: true,
     });
-    const payload = await confluenceFetchJson(settings, {
+    if (readback.parentId !== targetParent.pageId) {
+      throw new Error(
+        `Confluence move readback parentId ${JSON.stringify(readback.parentId ?? 'unknown')}`
+        + ` did not match target parent ${JSON.stringify(targetParent.pageId)}.`,
+      );
+    }
+    return {
+      pageId: readback.pageId,
+      parentId: readback.parentId,
+      title: readback.title,
+      ...(readback.spaceKey === undefined ? {} : { spaceKey: readback.spaceKey }),
+      ...(readback.spaceId === undefined ? {} : { spaceId: readback.spaceId }),
+      raw: { source: source.raw, targetParent: targetParent.raw, move: movePayload, readback: readback.raw },
+    };
+  },
+  setPageOwner: async (request) => {
+    const locator = resolvedLocator(settings, request.locator);
+    const bodyFormat = request.bodyFormat ?? 'atlas_doc_format';
+    const service = createConfluenceService(settings);
+    const current = await service.readPage({
+      locator,
+      bodyFormat,
+      includeVersions: true,
+    });
+    assertCurrentPage(current);
+    const body = { representation: current.bodyFormat, value: current.bodyValue };
+    const ownerId = assertIdentifier(request.ownerId, 'owner id');
+    const expectedCurrentVersionNumber = requireVersionNumber(current);
+    await confluenceFetchJson(settings, {
       method: 'PUT',
       api: 'v2',
-      path: `/pages/${encodeURIComponent(page.pageId)}`,
-      body: {
-        id: page.pageId,
-        status: page.status,
-        title: page.title,
-        ownerId: request.ownerId,
-        version: { number: page.versionNumber + 1 },
-      },
+      path: `/pages/${encodeURIComponent(current.pageId)}`,
+      query: { 'body-format': body.representation },
+      body: updatePageBodyPayload({
+        body,
+        expectedCurrentVersionNumber,
+        message: request.message,
+        minorEdit: request.minorEdit,
+        ownerId,
+        page: current,
+        title: current.title,
+      }),
     });
-    return normalizeConfluencePageUpdateResult(payload, page.bodyFormat);
+    const readback = await service.readPage({
+      locator: { pageId: current.pageId, ...(current.spaceKey === undefined ? {} : { spaceKey: current.spaceKey }) },
+      bodyFormat,
+      includeVersions: true,
+    });
+    if (readback.ownerId !== ownerId) {
+      throw new Error(
+        `Confluence owner readback ${JSON.stringify(readback.ownerId ?? 'unknown')}`
+        + ` did not match expected owner ${JSON.stringify(ownerId)}.`,
+      );
+    }
+    if (readback.bodyValue !== body.value) {
+      throw new Error(`Confluence page ${JSON.stringify(current.pageId)} body changed during owner update readback.`);
+    }
+    return normalizeConfluencePageUpdateResult(readback.raw, bodyFormat);
   },
 });
 
