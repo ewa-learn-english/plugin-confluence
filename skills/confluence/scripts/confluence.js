@@ -17,6 +17,16 @@ import {
   readPageTreeCommand,
   readHistoryCommand,
 } from './commands/read.js';
+import {
+  materializeEditCommand,
+  editPreviewFileCommand,
+  editShowDiffCommand,
+  editApplyCommand,
+  applyFileEditCommand,
+  editRollbackCommand,
+  lifecyclePreviewCommand,
+  lifecycleApplyCommand,
+} from './commands/edit.js';
 import { uploadImageCommand } from './commands/image.js';
 
 const ERROR_EXIT_CODE = 1;
@@ -45,6 +55,14 @@ const main = async () => {
     'comment-resolve': () => resolveCommentCommand(args, usage),
     history: () => readHistoryCommand(args, usage),
     'upload-image': () => uploadImageCommand(args, usage),
+    'materialize-edit': () => materializeEditCommand(args, usage),
+    'edit-preview-file': () => editPreviewFileCommand(args, usage),
+    'edit-show-diff': () => editShowDiffCommand(args, usage),
+    'edit-apply': () => editApplyCommand(args, usage),
+    'apply-file-edit': () => applyFileEditCommand(args, usage),
+    'edit-rollback': () => editRollbackCommand(args, usage),
+    'lifecycle-preview': () => lifecyclePreviewCommand(args, usage),
+    'lifecycle-apply': () => lifecycleApplyCommand(args, usage),
   };
 
   const handler = handlers[args.command];
