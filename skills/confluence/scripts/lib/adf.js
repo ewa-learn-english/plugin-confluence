@@ -45,7 +45,8 @@ export const mutableContent = (document) =>
   Array.isArray(document.content) ? document.content : undefined;
 
 const EDITABLE_NODE_TYPES = new Set([
-  'bulletList', 'codeBlock', 'doc', 'hardBreak', 'heading', 'listItem', 'orderedList', 'paragraph', 'text',
+  'bulletList', 'codeBlock', 'doc', 'hardBreak', 'heading', 'listItem', 'orderedList', 'paragraph',
+  'table', 'tableCell', 'tableHeader', 'tableRow', 'text',
 ]);
 
 const EDITABLE_MARK_TYPES = new Set([
