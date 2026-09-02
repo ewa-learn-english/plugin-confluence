@@ -346,6 +346,10 @@ const normalizeForEquivalence = (value, reasons = [], insideTableHeader = false)
   const normalized = { type: value.type };
   if (isRecord(value.attrs)) {
     const attrs = { ...value.attrs };
+    if (typeof attrs.localId === 'string') {
+      delete attrs.localId;
+      reasons.push('node_local_id');
+    }
     if (value.type === 'codeBlock' && typeof attrs.language === 'string'
       && PLAIN_TEXT_LANGUAGE_ALIASES.has(attrs.language.toLowerCase())) {
       attrs.language = 'plain';
