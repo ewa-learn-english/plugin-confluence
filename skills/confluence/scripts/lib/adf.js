@@ -337,10 +337,11 @@ export const validateConfluenceFileEdit = ({ baseBody, replacementBody, scope })
 const MEDIA_READBACK_ONLY_ATTRIBUTES = new Set(['__fileMimeType', '__fileName', '__fileSize']);
 const PLAIN_TEXT_LANGUAGE_ALIASES = new Set(['plain', 'plaintext', 'text', 'txt']);
 
-const normalizeForEquivalence = (value, reasons = []) => {
+const normalizeForEquivalence = (value, reasons = [], insideTableHeader = false) => {
   if (!isJsonValue(value)) return value;
-  if (Array.isArray(value)) return value.map((entry) => normalizeForEquivalence(entry, reasons));
+  if (Array.isArray(value)) return value.map((entry) => normalizeForEquivalence(entry, reasons, insideTableHeader));
   if (!isRecord(value)) return value;
+  const nestedInTableHeader = insideTableHeader || value.type === 'tableHeader';
   const normalized = { type: value.type };
   if (isRecord(value.attrs)) {
     const attrs = { ...value.attrs };
@@ -360,9 +361,20 @@ const normalizeForEquivalence = (value, reasons = []) => {
     }
     if (Object.keys(attrs).length > 0) normalized.attrs = attrs;
   }
-  if (Array.isArray(value.content)) normalized.content = value.content.map((entry) => normalizeForEquivalence(entry, reasons));
+  if (Array.isArray(value.content)) {
+    normalized.content = value.content.map((entry) => normalizeForEquivalence(entry, reasons, nestedInTableHeader));
+  }
   if (typeof value.text === 'string') normalized.text = value.text;
-  if (Array.isArray(value.marks)) normalized.marks = value.marks.map((entry) => normalizeForEquivalence(entry, reasons));
+  if (Array.isArray(value.marks)) {
+    const marks = nestedInTableHeader
+      ? value.marks.filter((entry) => !isRecord(entry) || entry.type !== 'strong')
+      : value.marks;
+    const removedStrong = marks.length !== value.marks.length;
+    if (removedStrong) reasons.push('table_header_strong_mark');
+    if (!removedStrong || marks.length > 0) {
+      normalized.marks = marks.map((entry) => normalizeForEquivalence(entry, reasons, nestedInTableHeader));
+    }
+  }
   return normalized;
 };
 
