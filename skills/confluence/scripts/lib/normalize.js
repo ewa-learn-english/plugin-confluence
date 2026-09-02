@@ -66,6 +66,9 @@ export const normalizeConfluencePageUpdateResult = (payload, bodyFormat) => {
   const page = requireRecord(payload, 'page update response');
   const version = isRecord(page.version) ? page.version : undefined;
   const pageId = requireString(page.id, 'page id');
+  const bodyValue = bodyFormat === undefined || !isRecord(page.body?.[bodyFormat])
+    ? undefined
+    : optionalBodyString(page.body[bodyFormat].value);
   return {
     pageId,
     title: requireString(page.title, 'page title'),
@@ -75,9 +78,9 @@ export const normalizeConfluencePageUpdateResult = (payload, bodyFormat) => {
     ...(optionalString(page.parentId) === undefined ? {} : { parentId: optionalString(page.parentId) }),
     ...(optionalString(page.ownerId) === undefined ? {} : { ownerId: optionalString(page.ownerId) }),
     ...normalizedVersionMetadata(version),
-    ...(bodyFormat === undefined ? {} : {
+    ...(bodyValue === undefined ? {} : {
       bodyFormat,
-      bodyValue: pageBodyValue(page, bodyFormat),
+      bodyValue,
     }),
     raw: payload,
   };

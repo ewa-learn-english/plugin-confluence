@@ -40,8 +40,10 @@ export const startMockConfluenceServer = (pages) => {
         return;
       }
       page.applyUpdate(body);
+      const updatePayload = page.payload();
+      delete updatePayload.body;
       response.writeHead(200, { 'content-type': 'application/json' });
-      response.end(JSON.stringify(page.payload()));
+      response.end(JSON.stringify(updatePayload));
       return;
     }
     if (request.method === 'GET' && (url.pathname === '/rest/api/content/search' || url.pathname === '/wiki/rest/api/content/search')) {
