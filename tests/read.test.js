@@ -20,6 +20,7 @@ test('read-page writes local artifacts', async () => {
     const payload = parseJsonStdout(result);
     assert.equal(payload.action, 'read-page');
     assert.equal(payload.pageId, '123');
+    assert.equal(payload.url, `${server.url}/spaces/DEMO/pages/123/Hello`);
     await fs.access(payload.artifact.rawArtifactPath);
     await fs.access(payload.artifact.bodyArtifactPath);
   } finally {
@@ -29,7 +30,11 @@ test('read-page writes local artifacts', async () => {
 
 test('search writes search artifact when output dir provided', async () => {
   const pages = new Map();
-  const server = await startMockConfluenceServer(pages);
+  const server = await startMockConfluenceServer(pages, [{
+    id: '123',
+    title: 'Hello',
+    _links: { webui: '/spaces/DEMO/pages/123/Hello' },
+  }]);
   const outputDir = await fs.mkdtemp(path.join(os.tmpdir(), 'confluence-search-'));
   try {
     const result = await runCli(['search', '--query', 'hello', '--space', 'DEMO', '--output-dir', outputDir], {
@@ -40,8 +45,28 @@ test('search writes search artifact when output dir provided', async () => {
     assert.equal(result.status, 0);
     const payload = parseJsonStdout(result);
     assert.equal(payload.action, 'search');
+    assert.equal(payload.results[0].url, `${server.url}/spaces/DEMO/pages/123/Hello`);
     assert.ok(payload.artifactPath);
     await fs.access(payload.artifactPath);
+  } finally {
+    await server.close();
+  }
+});
+
+test('read-url replaces a non-browser page path with Confluence web UI metadata', async () => {
+  const pages = new Map([['123', createEditablePage({ id: '123', title: 'Hello', text: 'World' })]]);
+  const server = await startMockConfluenceServer(pages);
+  const outputDir = await fs.mkdtemp(path.join(os.tmpdir(), 'confluence-read-url-'));
+  try {
+    const result = await runCli(['read-url', `${server.url}/pages/123`, '--output-dir', outputDir], {
+      CONFLUENCE_BASE_URL: server.url,
+      CONFLUENCE_EMAIL: 'user@example.com',
+      CONFLUENCE_API_TOKEN: 'token',
+    });
+    const payload = parseJsonStdout(result);
+    assert.equal(payload.url, `${server.url}/spaces/DEMO/pages/123/Hello`);
+    assert.equal(payload.artifact.sourceUrl, `${server.url}/pages/123`);
+    assert.equal(payload.artifact.url, payload.url);
   } finally {
     await server.close();
   }

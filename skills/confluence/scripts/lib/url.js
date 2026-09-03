@@ -48,13 +48,15 @@ export const parseConfluencePageUrl = (settings, rawUrl) => {
 export const formatConfluencePageUrl = (settings, input) => {
   const base = normalizeConfluenceBaseUrl(settings.baseUrl);
   const pageId = encodeURIComponent(input.pageId);
-  if (input.spaceKey === undefined) {
-    return `${base}/pages/${pageId}`;
+  if (input.webUi !== undefined) {
+    return isUrlLike(input.webUi)
+      ? input.webUi
+      : `${base}/${input.webUi.replace(/^\/+/u, '')}`;
   }
-  const title = input.title === undefined || input.title.trim().length === 0
-    ? ''
-    : `/${encodeURIComponent(input.title.trim().replaceAll(/\s+/gu, '+'))}`;
-  return `${base}/spaces/${encodeURIComponent(input.spaceKey)}/pages/${pageId}${title}`;
+  if (input.spaceKey === undefined) {
+    throw new Error('Confluence page URL metadata is required.');
+  }
+  return `${base}/spaces/${encodeURIComponent(input.spaceKey)}/pages/${pageId}`;
 };
 
 export const isUrlLike = (value) => /^https?:\/\//u.test(value);

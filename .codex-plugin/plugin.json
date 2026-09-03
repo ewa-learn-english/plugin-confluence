@@ -1,6 +1,6 @@
 {
   "name": "plugin-confluence",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "description": "Read and safely edit Confluence Cloud pages with preview-first workflows",
   "author": {
     "name": "plugin-confluence contributors"

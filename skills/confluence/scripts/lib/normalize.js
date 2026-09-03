@@ -41,11 +41,16 @@ const requirePageBodyValue = (page, bodyFormat) =>
 
 export const normalizeConfluencePageReadResult = (payload, input) => {
   const page = requireRecord(payload, 'page response');
+  const links = isRecord(page._links) ? page._links : undefined;
   const version = isRecord(page.version) ? page.version : undefined;
   const pageId = requireString(page.id ?? input.locator.pageId, 'page id');
   const spaceKey = input.locator.spaceKey ?? optionalString(page.spaceKey);
   const title = requireString(page.title, 'page title');
-  const sourceUrl = input.locator.url ?? formatConfluencePageUrl(input.settings, { pageId, spaceKey, title });
+  const sourceUrl = formatConfluencePageUrl(input.settings, {
+    pageId,
+    spaceKey,
+    webUi: optionalString(links?.webui),
+  });
   return {
     pageId,
     ...(spaceKey === undefined ? {} : { spaceKey }),
@@ -94,6 +99,9 @@ export const normalizeConfluenceSearchResults = (payload, settings) => {
   return response.results.map((item) => {
     const result = requireRecord(item, 'search result');
     const content = isRecord(result.content) ? result.content : undefined;
+    const links = isRecord(content?._links)
+      ? content._links
+      : isRecord(result._links) ? result._links : undefined;
     const pageId = requireString(content?.id ?? result.id, 'search result page id');
     const spaceKey = optionalString(content?.spaceKey ?? result.spaceKey);
     const title = requireString(content?.title ?? result.title, 'search result title');
@@ -101,7 +109,11 @@ export const normalizeConfluenceSearchResults = (payload, settings) => {
       pageId,
       ...(spaceKey === undefined ? {} : { spaceKey }),
       title,
-      url: formatConfluencePageUrl(settings, { pageId, spaceKey, title }),
+      url: formatConfluencePageUrl(settings, {
+        pageId,
+        spaceKey,
+        webUi: optionalString(links?.webui),
+      }),
       ...(optionalString(result.excerpt) === undefined ? {} : { excerpt: optionalString(result.excerpt) }),
       ...(optionalString(result.lastModified) === undefined ? {} : { lastModified: optionalString(result.lastModified) }),
     };
@@ -207,6 +219,7 @@ export const normalizeConfluencePageHistory = ({ bodyFormat, detailPayload, page
 
 export const normalizePageTreeNode = (settings, item) => {
   const page = requireRecord(item, 'page tree node');
+  const links = isRecord(page._links) ? page._links : undefined;
   const pageId = requireString(page.id, 'page tree node id');
   const spaceKey = optionalString(page.spaceKey);
   const title = requireString(page.title, 'page tree node title');
@@ -214,7 +227,11 @@ export const normalizePageTreeNode = (settings, item) => {
     pageId,
     ...(spaceKey === undefined ? {} : { spaceKey }),
     title,
-    url: formatConfluencePageUrl(settings, { pageId, spaceKey, title }),
+    url: formatConfluencePageUrl(settings, {
+      pageId,
+      spaceKey,
+      webUi: optionalString(links?.webui),
+    }),
     ...(optionalString(page.status) === undefined ? {} : { status: optionalString(page.status) }),
     ...(optionalNumber(page.position) === undefined ? {} : { position: optionalNumber(page.position) }),
   };

@@ -366,6 +366,7 @@ export const editRollbackCommand = async (args, usage) => {
     action: 'edit-rollback',
     pageId: current.pageId,
     pageTitle: current.title,
+    pageUrl: current.sourceUrl,
     rolledBackPreviewIds: selected.map((entry) => entry.previewId),
     resultingVersionNumber: verified.resultingVersionNumber,
     ...(unsafeDraftWarning === undefined ? {} : { warnings: [unsafeDraftWarning] }),
@@ -450,5 +451,13 @@ export const lifecycleApplyCommand = async (args, usage) => {
   }
   const applied = { ...preview, status: 'applied', appliedAt: new Date().toISOString(), result };
   await fs.writeFile(path.join(previewDir, 'apply.json'), `${JSON.stringify(applied, undefined, 2)}\n`);
-  printJson({ status: 'ok', action: 'lifecycle-apply', previewId: preview.previewId, previewDir, operation: preview.operation, result });
+  printJson({
+    status: 'ok',
+    action: 'lifecycle-apply',
+    previewId: preview.previewId,
+    previewDir,
+    operation: preview.operation,
+    ...(result.sourceUrl === undefined ? {} : { pageUrl: result.sourceUrl }),
+    result,
+  });
 };

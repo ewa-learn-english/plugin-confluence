@@ -24,6 +24,7 @@ Use read commands to gather evidence under an explicit `--output-dir`:
 - `read-url`, `read-page`, `tree`, `search`, `attachments`, `comments`, `history`
 - Search may return multiple candidates; read the selected page before answering from contents.
 - `tree` is read-only navigation (ancestors, parent, direct children, nearby siblings).
+- When sharing a page, copy the returned `url` or `pageUrl`; never construct one from a page ID.
 
 ## Safe edit workflow
 

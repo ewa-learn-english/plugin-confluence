@@ -87,7 +87,7 @@ export const readUrlCommand = async (args, usage) => {
     page,
     outputDirectory: outputDir(args, usage),
   });
-  printJson({ status: 'ok', action: 'read-url', pageId: page.pageId, title: page.title, artifact });
+  printJson({ status: 'ok', action: 'read-url', pageId: page.pageId, title: page.title, url: artifact.url, artifact });
 };
 
 export const readPageCommand = async (args, usage) => {
@@ -99,7 +99,7 @@ export const readPageCommand = async (args, usage) => {
     page,
     outputDirectory: outputDir(args, usage),
   });
-  printJson({ status: 'ok', action: 'read-page', pageId: page.pageId, title: page.title, artifact });
+  printJson({ status: 'ok', action: 'read-page', pageId: page.pageId, title: page.title, url: artifact.url, artifact });
 };
 
 export const searchCommand = async (args, usage) => {
@@ -190,6 +190,7 @@ export const readPageTreeCommand = async (args, usage) => {
     action: 'tree',
     pageId: locator.pageId,
     pageTitle: tree.page.title,
+    pageUrl: tree.page.url,
     ancestorCount: tree.ancestors.length,
     childCount: tree.children.length,
     nearbyCount: tree.nearby.length,

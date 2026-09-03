@@ -44,6 +44,7 @@ export const failurePayload = ({ errorMessage }) => {
 export const previewWorkflowFields = (entry) => ({
   summaryPath: entry.summaryPath,
   previewDir: entry.previewDir ?? entry.previewPath?.replace(/\/preview\.json$/u, ''),
+  ...(entry.pageUrl === undefined ? {} : { pageUrl: entry.pageUrl }),
   ...(entry.artifactsDir === undefined ? {} : { artifactsDir: entry.artifactsDir }),
   workflow: {
     defaultWritePath: 'preview_first',

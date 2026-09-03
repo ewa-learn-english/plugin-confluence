@@ -9,7 +9,7 @@ export const closeMockHttpServer = (server) => new Promise((resolve, reject) => 
   server.close((error) => (error ? reject(error) : resolve()));
 });
 
-export const startMockConfluenceServer = (pages) => {
+export const startMockConfluenceServer = (pages, searchResults = []) => {
   const requests = [];
   const server = http.createServer(async (request, response) => {
     requests.push(`${request.method} ${request.url}`);
@@ -48,7 +48,7 @@ export const startMockConfluenceServer = (pages) => {
     }
     if (request.method === 'GET' && (url.pathname === '/rest/api/content/search' || url.pathname === '/wiki/rest/api/content/search')) {
       response.writeHead(200, { 'content-type': 'application/json' });
-      response.end(JSON.stringify({ results: [] }));
+      response.end(JSON.stringify({ results: searchResults }));
       return;
     }
     response.writeHead(404);
@@ -107,6 +107,9 @@ export const createEditablePage = ({ id, title, text, spaceKey = 'DEMO' }) => {
         body: {
           atlas_doc_format: { value: bodyValue },
           storage: { value: `<p>${title}</p>` },
+        },
+        _links: {
+          webui: `/spaces/${spaceKey}/pages/${id}/${encodeURIComponent(title)}`,
         },
       };
     },
