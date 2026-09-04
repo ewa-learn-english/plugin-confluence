@@ -22,11 +22,6 @@ export const startMockConfluenceServer = (pages, searchResults = []) => {
         response.end('missing');
         return;
       }
-      if (url.searchParams.get('get-draft') === 'true' && page.draft) {
-        response.writeHead(200, { 'content-type': 'application/json' });
-        response.end(JSON.stringify(page.draftPayload()));
-        return;
-      }
       response.writeHead(200, { 'content-type': 'application/json' });
       response.end(JSON.stringify(page.payload()));
       return;
@@ -84,18 +79,6 @@ export const createEditablePage = ({ id, title, text, spaceKey = 'DEMO' }) => {
   let bodyValue = adfValue(text);
   let version = 1;
   return {
-    draft: false,
-    draftPayload() {
-      return {
-        id,
-        title,
-        status: 'draft',
-        spaceKey,
-        spaceId: 'space-1',
-        version: { number: version },
-        body: { atlas_doc_format: { value: adfValue('draft body') } },
-      };
-    },
     payload() {
       return {
         id,

@@ -136,6 +136,17 @@ test('semantic comparison ignores generated localId attributes on ADF nodes', ()
   assert.ok(comparison.reasons.includes('node_local_id'));
 });
 
+test('semantic comparison ignores Confluence-added strong marks only inside table headers', () => {
+  const plainHeaders = tableDocument();
+  for (const header of plainHeaders.content[0].content[0].content) delete header.content[0].content[0].marks;
+  assert.equal(confluenceNativeBodiesEquivalent(body(plainHeaders), body(tableDocument())).equivalent, true);
+
+  const original = semanticDocument();
+  const emphasized = semanticDocument();
+  emphasized.content[0].content[0].marks.push({ type: 'strong' });
+  assert.equal(confluenceNativeBodiesEquivalent(body(original), body(emphasized)).equivalent, false);
+});
+
 test('semantic comparison preserves text, links, and other attributes', () => {
   const original = semanticDocument();
   const changes = [

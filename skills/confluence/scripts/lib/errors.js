@@ -5,9 +5,6 @@ export const classifiedErrorCode = (message) => {
   if (/body changed since preview|body hash|body does not match/iu.test(message)) {
     return 'body_changed';
   }
-  if (/draft that cannot be proven safe|non-equivalent draft|unsafe draft/iu.test(message)) {
-    return 'unsafe_draft';
-  }
   if (/Heading section .* was not found|Expected --heading/iu.test(message)) {
     return 'missing_heading';
   }
@@ -24,7 +21,6 @@ const humanFacingError = (code, reason) => {
   const messages = {
     stale_version: 'Confluence changed after the preview was created. Read the page again, create a fresh preview, then apply that preview.',
     body_changed: 'The current page body no longer matches the preview base. Create a fresh preview before applying.',
-    unsafe_draft: 'Confluence has an unresolved draft that cannot be proven safe to merge. Resolve the draft in Confluence before writing.',
     missing_heading: 'The requested heading section was not found. Read the page and use the exact heading text and level.',
     ambiguous_target: 'The edit target is ambiguous. Use a more specific section, heading level, or exact target evidence before retrying.',
     unsupported_adf: 'The requested Confluence edit is unsafe or unsupported. Preserve opaque content or use supported ADF.',

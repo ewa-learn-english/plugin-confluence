@@ -18,7 +18,6 @@ import {
   writeNativeBodyArtifact,
 } from '../lib/adf.js';
 import { createServiceSettings } from '../lib/config.js';
-import { assertNoUnsafeDraft, rollbackUnsafeDraftWarning } from '../lib/draft-safety.js';
 import { previewWorkflowFields } from '../lib/errors.js';
 import {
   createFileEditId,
@@ -83,7 +82,6 @@ export const materializeEditCommand = async (args, usage) => {
   const locator = locatorFromArgument(service, args, usage);
   const scope = fileEditScopeFromArguments(args, usage);
   const page = await readNativePage({ locator, service });
-  await assertNoUnsafeDraft({ locator, page, service });
   const baseBody = nativeBodyFromPage(page);
   const materialized = materializeConfluenceFileEdit({ baseBody, scope });
   if (!materialized.ok) {
@@ -134,7 +132,6 @@ const createPreviewFromAfter = async (args, usage, { afterPath, materializeDir, 
   const service = createConfluenceService(createServiceSettings());
   const locator = { pageId: manifest.pageId, ...(manifest.pageUrl === undefined ? {} : { url: manifest.pageUrl }) };
   const page = await readNativePage({ locator, service });
-  await assertNoUnsafeDraft({ locator, page, service });
   if (requireVersionNumber(page) !== manifest.baseVersionNumber) {
     throw new Error(`Confluence page changed from v${manifest.baseVersionNumber} to v${requireVersionNumber(page)}; create a fresh materialization.`);
   }
@@ -225,7 +222,6 @@ const applyPreviewEntry = async ({ preview, service }) => {
     ...(preview.pageUrl === undefined ? {} : { url: preview.pageUrl }),
   };
   const current = await readNativePage({ locator, service });
-  await assertNoUnsafeDraft({ locator, page: current, service });
   if (requireVersionNumber(current) !== preview.baseVersionNumber) {
     throw new Error(`Confluence page changed from v${preview.baseVersionNumber} to v${requireVersionNumber(current)}; not applying preview.`);
   }
@@ -326,7 +322,6 @@ export const editRollbackCommand = async (args, usage) => {
   ) {
     throw new Error('Current Confluence page body does not match the latest selected edit; not rolling back.');
   }
-  const unsafeDraftWarning = await rollbackUnsafeDraftWarning({ locator, page: current, service });
   const first = selected[0];
   const beforeBody = await nativeBodyFromAdfArtifact(first.beforeBodyPath);
   const marker = `confluence-plugin rollback range=${range}`;
@@ -348,9 +343,6 @@ export const editRollbackCommand = async (args, usage) => {
     service,
     update,
   });
-  if (verified.verificationMode === 'readback_diff') {
-    throw new Error('Confluence accepted the rollback but readback body did not match the intended rollback body.');
-  }
   const rolledBackIds = new Set(selected.map((entry) => entry.previewId));
   const updatedJournal = {
     schemaVersion: 1,
@@ -369,7 +361,11 @@ export const editRollbackCommand = async (args, usage) => {
     pageUrl: current.sourceUrl,
     rolledBackPreviewIds: selected.map((entry) => entry.previewId),
     resultingVersionNumber: verified.resultingVersionNumber,
-    ...(unsafeDraftWarning === undefined ? {} : { warnings: [unsafeDraftWarning] }),
+    verificationMode: verified.verificationMode,
+    ...(verified.readbackDiff === undefined ? {} : {
+      readbackDiff: verified.readbackDiff,
+      warnings: ['Confluence accepted the rollback but the readback body differs from the intended rollback body; review readbackDiff.'],
+    }),
   });
 };
 

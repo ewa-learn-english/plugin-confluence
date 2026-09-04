@@ -122,7 +122,6 @@ export const createConfluenceService = (settings) => ({
       query: {
         'body-format': bodyFormat,
         ...(request.versionNumber === undefined ? {} : { version: request.versionNumber }),
-        ...(request.getDraft === undefined ? {} : { 'get-draft': request.getDraft }),
         ...(request.includeVersions === undefined ? {} : { 'include-versions': request.includeVersions }),
       },
     });

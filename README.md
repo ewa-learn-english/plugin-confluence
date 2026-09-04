@@ -124,7 +124,6 @@ node skills/confluence/scripts/confluence.js edit-rollback 123456 --space DEMO \
 - **Preview-first** — materialize, preview, then apply.
 - **Apply** reads `artifactsDir` from the preview manifest, refetches the live page, requires matching base **version** and **body hash**, validates ADF, publishes one version, then **readback-verifies** the result.
 - **Rollback** only restores journaled before-bodies for contiguous applied edits in `--artifacts-dir`.
-- **Draft guard** blocks apply/rollback when Confluence has a non-equivalent unpublished draft.
 - **No hidden state**: previews, journals, and readback files live only in directories you pass explicitly.
 
 ## Data and privacy
