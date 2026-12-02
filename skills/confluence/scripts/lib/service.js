@@ -1,4 +1,8 @@
 import {
+  confluenceNativeBodiesEquivalent,
+  nativeBodyFromPage,
+} from './adf.js';
+import {
   confluenceFetchBytesFromDownloadUrl,
   confluenceFetchJson,
   confluenceFetchMultipartJson,
@@ -70,6 +74,14 @@ const assertCurrentPage = (page) => {
   if (page.status !== 'current') {
     throw new Error(`Confluence lifecycle writes support current pages only; received status ${JSON.stringify(page.status)}.`);
   }
+};
+
+const bodiesUnchangedOnReadback = (expectedBody, readback) => {
+  if (readback.bodyValue === expectedBody.value) return true;
+  if (expectedBody.representation === 'atlas_doc_format' && readback.bodyFormat === 'atlas_doc_format') {
+    return confluenceNativeBodiesEquivalent(expectedBody, nativeBodyFromPage(readback)).equivalent;
+  }
+  return false;
 };
 
 const readCommentForMutation = async (settings, { bodyFormat, commentId, kind, pageId }) => {
@@ -250,15 +262,16 @@ export const createConfluenceService = (settings) => ({
     const locator = resolvedLocator(settings, request.locator);
     const form = new FormData();
     form.append('file', new Blob([request.bytes], { type: request.mediaType }), request.filename);
+    form.append('minorEdit', String(request.minorEdit ?? false));
     if (request.comment !== undefined) form.append('comment', request.comment);
     const uploadPayload = await confluenceFetchMultipartJson(settings, {
       method: 'POST',
       api: 'rest',
       path: `/content/${encodeURIComponent(locator.pageId)}/child/attachment`,
-      form,
-      query: {
-        ...(request.minorEdit === undefined ? {} : { minorEdit: request.minorEdit }),
+      headers: {
+        'X-Atlassian-Token': 'nocheck',
       },
+      form,
     });
     const attachmentsPayload = await confluenceFetchJson(settings, {
       method: 'GET',
@@ -417,11 +430,27 @@ export const createConfluenceService = (settings) => ({
         },
       },
     });
-    return normalizeConfluencePageReadResult(payload, {
+    const hasResponseBody = typeof payload?.body?.[request.body.representation]?.value === 'string';
+    const normalizedPayload = typeof payload !== 'object' || payload === null || Array.isArray(payload) || hasResponseBody
+      ? payload
+      : {
+        ...payload,
+        body: {
+          ...(typeof payload.body === 'object' && payload.body !== null && !Array.isArray(payload.body) ? payload.body : {}),
+          [request.body.representation]: {
+            ...(typeof payload.body?.[request.body.representation] === 'object' && payload.body?.[request.body.representation] !== null
+              ? payload.body[request.body.representation]
+              : {}),
+            value: request.body.value,
+          },
+        },
+      };
+    const normalized = normalizeConfluencePageReadResult(normalizedPayload, {
       bodyFormat: request.body.representation,
-      locator: { pageId: payload.id, spaceKey: parent.spaceKey },
+      locator: { pageId: payload?.id, spaceKey: parent.spaceKey },
       settings: settings.config,
     });
+    return { ...normalized, raw: payload };
   },
   addPageLabels: async (request) => {
     const locator = resolvedLocator(settings, request.locator);
@@ -485,7 +514,7 @@ export const createConfluenceService = (settings) => ({
     if (readback.title !== title) {
       throw new Error(`Confluence page title readback did not match ${JSON.stringify(title)}.`);
     }
-    if (readback.bodyValue !== body.value) {
+    if (!bodiesUnchangedOnReadback(body, readback)) {
       throw new Error(`Confluence page ${JSON.stringify(current.pageId)} body changed during title rename readback.`);
     }
     return normalizeConfluencePageUpdateResult(readback.raw, bodyFormat);
@@ -564,7 +593,7 @@ export const createConfluenceService = (settings) => ({
         + ` did not match expected owner ${JSON.stringify(ownerId)}.`,
       );
     }
-    if (readback.bodyValue !== body.value) {
+    if (!bodiesUnchangedOnReadback(body, readback)) {
       throw new Error(`Confluence page ${JSON.stringify(current.pageId)} body changed during owner update readback.`);
     }
     return normalizeConfluencePageUpdateResult(readback.raw, bodyFormat);

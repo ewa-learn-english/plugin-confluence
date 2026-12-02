@@ -14,9 +14,11 @@ export const createMutationPage = ({
   parentId,
   ownerId,
   text = 'Page body',
+  bodyValue: initialBodyValue,
+  onUpdateBody,
 }) => {
   let version = 1;
-  let bodyValue = adfValue(text);
+  let bodyValue = initialBodyValue ?? adfValue(text);
   let currentTitle = title;
   let currentParentId = parentId;
   let currentOwnerId = ownerId;
@@ -35,13 +37,18 @@ export const createMutationPage = ({
           atlas_doc_format: { value: bodyValue },
           storage: { value: `<p>${currentTitle}</p>` },
         },
+        _links: {
+          webui: `/spaces/DEMO/pages/${id}/${encodeURIComponent(currentTitle)}`,
+        },
       };
     },
     applyUpdate(body) {
       version += 1;
       if (typeof body.title === 'string') currentTitle = body.title;
       if (typeof body.ownerId === 'string') currentOwnerId = body.ownerId;
-      if (body.body?.value !== undefined) bodyValue = body.body.value;
+      if (body.body?.value !== undefined) {
+        bodyValue = onUpdateBody === undefined ? body.body.value : onUpdateBody(body.body.value);
+      }
     },
     moveUnder(parentId) {
       currentParentId = parentId;
@@ -49,15 +56,19 @@ export const createMutationPage = ({
   };
 };
 
-export const startMutationMockServer = ({ pages, comments = new Map() }) => {
+export const startMutationMockServer = ({ pages, comments = new Map(), attachments = new Map() }) => {
   const requests = [];
   let nextCommentId = 1;
+  let nextPageId = 1;
+  let nextAttachmentId = 1;
   const server = http.createServer(async (request, response) => {
     const url = new URL(request.url, 'http://127.0.0.1');
     const bodyText = request.method === 'GET' || request.method === 'DELETE'
       ? ''
       : await readBody(request);
-    const body = bodyText.trim().length === 0 ? undefined : JSON.parse(bodyText);
+    const contentType = String(request.headers['content-type'] ?? '').toLowerCase();
+    const isJsonBody = bodyText.trim().length > 0 && (contentType.includes('application/json') || !contentType.includes('multipart/form-data'));
+    const body = isJsonBody ? JSON.parse(bodyText) : undefined;
     requests.push({
       method: request.method,
       pathname: url.pathname,
@@ -67,7 +78,29 @@ export const startMutationMockServer = ({ pages, comments = new Map() }) => {
         Object.entries(request.headers).map(([key, value]) => [key.toLowerCase(), value]),
       ),
       body,
+      ...(bodyText.length > 0 && !isJsonBody ? { rawBody: bodyText } : {}),
     });
+
+    if (request.method === 'POST' && url.pathname === '/wiki/api/v2/pages') {
+      const pageId = `created-${nextPageId}`;
+      nextPageId += 1;
+      const created = createMutationPage({
+        id: pageId,
+        title: body.title,
+        parentId: body.parentId,
+        bodyValue: body.body?.representation === 'atlas_doc_format' ? body.body.value : undefined,
+      });
+      const payload = {
+        ...created.payload(),
+        body: body.body?.representation === undefined
+          ? {}
+          : { [body.body.representation]: {} },
+      };
+      pages.set(pageId, created);
+      response.writeHead(200, { 'content-type': 'application/json' });
+      response.end(JSON.stringify(payload));
+      return;
+    }
 
     const pageMatch = /^\/wiki\/api\/v2\/pages\/([^/?]+)$/u.exec(url.pathname);
     if (request.method === 'GET' && pageMatch !== null) {
@@ -92,6 +125,54 @@ export const startMutationMockServer = ({ pages, comments = new Map() }) => {
       page.applyUpdate(body);
       response.writeHead(200, { 'content-type': 'application/json' });
       response.end(JSON.stringify(page.payload()));
+      return;
+    }
+
+    const pageCommentsMatch = /^\/wiki\/api\/v2\/pages\/([^/?]+)\/(footer|inline)-comments$/u.exec(url.pathname);
+    if (request.method === 'GET' && pageCommentsMatch !== null) {
+      const pageId = pageCommentsMatch[1];
+      const kind = pageCommentsMatch[2];
+      const results = [...comments.values()]
+        .map((entry) => entry.payload())
+        .filter((entry) => entry.pageId === pageId && (kind === 'inline' ? typeof entry.resolved === 'boolean' : typeof entry.resolved !== 'boolean'));
+      response.writeHead(200, { 'content-type': 'application/json' });
+      response.end(JSON.stringify({ results }));
+      return;
+    }
+
+    const pageAttachmentsMatch = /^\/wiki\/api\/v2\/pages\/([^/?]+)\/attachments$/u.exec(url.pathname);
+    if (request.method === 'GET' && pageAttachmentsMatch !== null) {
+      const pageId = pageAttachmentsMatch[1];
+      response.writeHead(200, { 'content-type': 'application/json' });
+      response.end(JSON.stringify({ results: attachments.get(pageId) ?? [] }));
+      return;
+    }
+
+    const uploadAttachmentMatch = /^\/wiki\/rest\/api\/content\/([^/]+)\/child\/attachment$/u.exec(url.pathname);
+    if (request.method === 'POST' && uploadAttachmentMatch !== null) {
+      const pageId = uploadAttachmentMatch[1];
+      if (!pages.has(pageId)) {
+        response.writeHead(404);
+        response.end('missing');
+        return;
+      }
+      const filenameMatch = /filename="([^"]+)"/u.exec(bodyText);
+      const title = filenameMatch?.[1] ?? `upload-${nextAttachmentId}.bin`;
+      const attachmentId = `att-${nextAttachmentId}`;
+      nextAttachmentId += 1;
+      const record = {
+        id: attachmentId,
+        title,
+        fileId: `file-${attachmentId}`,
+        mediaType: 'image/png',
+        fileSize: 4,
+        version: { number: 1 },
+        _links: { download: `/download/attachments/${pageId}/${title}` },
+      };
+      const existing = attachments.get(pageId) ?? [];
+      attachments.set(pageId, [...existing, record]);
+      response.writeHead(200, { 'content-type': 'application/json' });
+      response.end(JSON.stringify({ results: [record] }));
       return;
     }
 
@@ -168,6 +249,11 @@ export const startMutationMockServer = ({ pages, comments = new Map() }) => {
     }
 
     const labelMatch = /^\/wiki\/rest\/api\/content\/([^/]+)\/label$/u.exec(url.pathname);
+    if (request.method === 'POST' && labelMatch !== null) {
+      response.writeHead(200, { 'content-type': 'application/json' });
+      response.end(JSON.stringify({ results: body ?? [] }));
+      return;
+    }
     if (request.method === 'DELETE' && labelMatch !== null) {
       response.writeHead(204);
       response.end();

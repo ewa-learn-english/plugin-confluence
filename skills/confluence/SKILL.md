@@ -9,13 +9,14 @@ Connect to Confluence Cloud with `CONFLUENCE_BASE_URL`, `CONFLUENCE_EMAIL`, and 
 
 ## CLI path
 
-Installed skills must not assume the process cwd is the plugin repository. Resolve the helper script relative to this skill directory:
+Installed skills must not assume the process cwd is the plugin repository. Resolve the helper script from the directory containing this `SKILL.md` file:
 
 ```sh
-CONFLUENCE_CLI="$(cd "$(dirname "$0")/../scripts" && pwd)/confluence.js"
+SKILL_DIR="<absolute path to the directory containing this SKILL.md>"
+CONFLUENCE_CLI="$SKILL_DIR/scripts/confluence.js"
 ```
 
-When this skill is loaded from `skills/confluence/SKILL.md`, `$0` refers to that file path. Always invoke `"$CONFLUENCE_CLI"` with absolute paths for `--output-dir`, `--artifacts-dir`, `--materialize-dir`, `--preview-dir`, and `--after`.
+Always invoke `"$CONFLUENCE_CLI"` with absolute paths for `--output-dir`, `--artifacts-dir`, `--materialize-dir`, `--preview-dir`, and `--after`.
 
 ## Read workflows
 
@@ -46,7 +47,8 @@ Comment writes: read `comments` first, then `comment-create`, `comment-reply`, o
 ## Helper
 
 ```sh
-CONFLUENCE_CLI="$(cd "$(dirname "$0")/../scripts" && pwd)/confluence.js"
+SKILL_DIR="<absolute path to the directory containing this SKILL.md>"
+CONFLUENCE_CLI="$SKILL_DIR/scripts/confluence.js"
 
 node "$CONFLUENCE_CLI" help
 node "$CONFLUENCE_CLI" doctor
