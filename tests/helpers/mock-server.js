@@ -75,8 +75,8 @@ export const adfValue = (text) => JSON.stringify({
   content: [{ type: 'paragraph', content: [{ type: 'text', text }] }],
 });
 
-export const createEditablePage = ({ id, title, text, spaceKey = 'DEMO' }) => {
-  let bodyValue = adfValue(text);
+export const createEditablePage = ({ id, title, text, spaceKey = 'DEMO', bodyValue: initialBodyValue }) => {
+  let bodyValue = initialBodyValue ?? adfValue(text);
   let version = 1;
   return {
     payload() {

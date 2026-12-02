@@ -418,6 +418,16 @@ export const lifecyclePreviewCommand = async (args, usage) => {
 export const lifecycleApplyCommand = async (args, usage) => {
   const previewDir = path.resolve(requireOption(args, 'preview-dir', usage));
   const preview = JSON.parse(await fs.readFile(path.join(previewDir, 'preview.json'), 'utf8'));
+  if (preview.status !== 'pending') {
+    throw new Error(`Confluence lifecycle preview ${preview.previewId} is not pending.`);
+  }
+  const applyPath = path.join(previewDir, 'apply.json');
+  try {
+    await fs.access(applyPath);
+    throw new Error(`Confluence lifecycle preview ${preview.previewId} is not pending.`);
+  } catch (error) {
+    if (error?.code !== 'ENOENT') throw error;
+  }
   const service = createConfluenceService(createServiceSettings());
   const locator = { pageId: preview.pageId };
   const current = await readNativePage({ locator, service });
@@ -444,9 +454,14 @@ export const lifecycleApplyCommand = async (args, usage) => {
     });
   } else if (preview.operation === 'set-page-owner') {
     result = await service.setPageOwner({ locator, ownerId: preview.request.ownerId });
+  } else {
+    throw new Error(`Unsupported lifecycle operation ${JSON.stringify(preview.operation)}.`);
   }
   const applied = { ...preview, status: 'applied', appliedAt: new Date().toISOString(), result };
-  await fs.writeFile(path.join(previewDir, 'apply.json'), `${JSON.stringify(applied, undefined, 2)}\n`);
+  await Promise.all([
+    fs.writeFile(path.join(previewDir, 'preview.json'), `${JSON.stringify(applied, undefined, 2)}\n`),
+    fs.writeFile(path.join(previewDir, 'apply.json'), `${JSON.stringify(applied, undefined, 2)}\n`),
+  ]);
   printJson({
     status: 'ok',
     action: 'lifecycle-apply',

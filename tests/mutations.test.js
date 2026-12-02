@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
 import { Buffer } from 'node:buffer';
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
 import test from 'node:test';
 import { createServiceSettings } from '../skills/confluence/scripts/lib/config.js';
 import { createConfluenceService } from '../skills/confluence/scripts/lib/service.js';
@@ -9,6 +12,7 @@ import {
   createMutationPage,
   startMutationMockServer,
 } from './helpers/mutation-mock-server.js';
+import { parseJsonStdout, runCli } from './helpers/run-cli.js';
 
 const testEnv = (baseUrl) => ({
   CONFLUENCE_BASE_URL: baseUrl,
@@ -246,5 +250,188 @@ test('renamePageTitle verifies title and body readback', async () => {
     });
   } finally {
     await server.close();
+  }
+});
+
+test('uploadPageAttachment sends X-Atlassian-Token: nocheck header and multipart minorEdit field', async () => {
+  const pages = new Map([['page-1', createMutationPage({ id: 'page-1', title: 'Page' })]]);
+  const server = await startMutationMockServer({ pages });
+  try {
+    await withService(server.url, async (service) => {
+      const result = await service.uploadPageAttachment({
+        locator: { pageId: 'page-1', spaceKey: 'DEMO' },
+        filename: 'diagram.png',
+        mediaType: 'image/png',
+        bytes: Uint8Array.from([137, 80, 78, 71]),
+      });
+      assert.equal(result.filename, 'diagram.png');
+      assert.equal(result.attachment.title, 'diagram.png');
+      const upload = server.requests.find((entry) =>
+        entry.method === 'POST'
+        && entry.pathname === '/wiki/rest/api/content/page-1/child/attachment');
+      assert.ok(upload);
+      assertAuthorizedRequest(upload);
+      assert.equal(upload.headers['x-atlassian-token'], 'nocheck');
+      assert.match(String(upload.headers['content-type'] ?? ''), /^multipart\/form-data;/u);
+      assert.equal(upload.query.minorEdit, undefined);
+      assert.match(upload.rawBody ?? '', /name="minorEdit"\r?\n\r?\nfalse/u);
+
+      await service.uploadPageAttachment({
+        locator: { pageId: 'page-1', spaceKey: 'DEMO' },
+        filename: 'updated.png',
+        mediaType: 'image/png',
+        bytes: Uint8Array.from([137, 80, 78, 71]),
+        minorEdit: true,
+      });
+      const uploads = server.requests.filter((entry) =>
+        entry.method === 'POST'
+        && entry.pathname === '/wiki/rest/api/content/page-1/child/attachment');
+      assert.equal(uploads.length, 2);
+      assert.equal(uploads[1].headers['x-atlassian-token'], 'nocheck');
+      assert.equal(uploads[1].query.minorEdit, undefined);
+      assert.match(uploads[1].rawBody ?? '', /name="minorEdit"\r?\n\r?\ntrue/u);
+    });
+  } finally {
+    await server.close();
+  }
+});
+
+const tableAdfDocument = () => ({
+  type: 'doc',
+  version: 1,
+  content: [{
+    type: 'table',
+    attrs: { layout: 'default' },
+    content: [
+      {
+        type: 'tableRow',
+        content: [{
+          type: 'tableHeader',
+          attrs: { colspan: 1, rowspan: 1 },
+          content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Column' }] }],
+        }],
+      },
+      {
+        type: 'tableRow',
+        content: [{
+          type: 'tableCell',
+          attrs: { colspan: 1, rowspan: 1 },
+          content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Value' }] }],
+        }],
+      },
+    ],
+  }],
+});
+
+const simulateConfluenceNormalization = (rawBody) => {
+  const doc = JSON.parse(rawBody);
+  doc.content[0].attrs = { ...doc.content[0].attrs, localId: 'table-local-1' };
+  const headerParagraph = doc.content[0].content[0].content[0].content[0];
+  headerParagraph.attrs = { localId: 'para-local-1' };
+  headerParagraph.content[0].marks = [{ type: 'strong' }];
+  return JSON.stringify(doc);
+};
+
+test('renamePageTitle and setPageOwner accept Confluence-normalized ADF readback', async () => {
+  const initialBody = JSON.stringify(tableAdfDocument());
+  const pages = new Map([
+    ['page-rename', createMutationPage({
+      id: 'page-rename',
+      title: 'Old title',
+      bodyValue: initialBody,
+      onUpdateBody: simulateConfluenceNormalization,
+    })],
+    ['page-owner', createMutationPage({
+      id: 'page-owner',
+      title: 'Owned page',
+      ownerId: 'owner-old',
+      bodyValue: initialBody,
+      onUpdateBody: simulateConfluenceNormalization,
+    })],
+  ]);
+  const server = await startMutationMockServer({ pages });
+  try {
+    await withService(server.url, async (service) => {
+      const renamed = await service.renamePageTitle({
+        locator: { pageId: 'page-rename', spaceKey: 'DEMO' },
+        title: 'Renamed title',
+      });
+      assert.equal(renamed.title, 'Renamed title');
+
+      const owned = await service.setPageOwner({
+        locator: { pageId: 'page-owner', spaceKey: 'DEMO' },
+        ownerId: 'owner-new',
+      });
+      assert.equal(owned.ownerId, 'owner-new');
+    });
+  } finally {
+    await server.close();
+  }
+});
+
+test('renamePageTitle and setPageOwner still reject semantic body changes on readback', async () => {
+  const mutateText = (rawBody) => {
+    const doc = JSON.parse(rawBody);
+    doc.content[0].content[0].text = 'Mutated unexpectedly';
+    return JSON.stringify(doc);
+  };
+  const pages = new Map([
+    ['page-rename', createMutationPage({ id: 'page-rename', title: 'Old title', onUpdateBody: mutateText })],
+    ['page-owner', createMutationPage({ id: 'page-owner', title: 'Owned page', ownerId: 'owner-old', onUpdateBody: mutateText })],
+  ]);
+  const server = await startMutationMockServer({ pages });
+  try {
+    await withService(server.url, async (service) => {
+      await assert.rejects(
+        () => service.renamePageTitle({
+          locator: { pageId: 'page-rename', spaceKey: 'DEMO' },
+          title: 'New title',
+        }),
+        /body changed during title rename readback/u,
+      );
+      await assert.rejects(
+        () => service.setPageOwner({
+          locator: { pageId: 'page-owner', spaceKey: 'DEMO' },
+          ownerId: 'owner-new',
+        }),
+        /body changed during owner update readback/u,
+      );
+    });
+  } finally {
+    await server.close();
+  }
+});
+
+test('comments CLI accepts --run-dir fallback and rejects when both --output-dir and --run-dir are omitted', async () => {
+  const pages = new Map([['page-1', createMutationPage({ id: 'page-1', title: 'Page' })]]);
+  const comments = new Map([['parent-1', createFooterComment({ commentId: 'parent-1', pageId: 'page-1' })]]);
+  const server = await startMutationMockServer({ pages, comments });
+  const runDir = await fs.mkdtemp(path.join(os.tmpdir(), 'confluence-comments-rundir-'));
+  const env = testEnv(server.url);
+  try {
+    const readResult = await runCli(['comments', 'page-1', '--space', 'DEMO', '--run-dir', runDir], env);
+    assert.equal(readResult.status, 0);
+    const readPayload = parseJsonStdout(readResult);
+    assert.equal(readPayload.action, 'comments');
+    assert.equal(readPayload.count, 1);
+    await fs.access(readPayload.artifactPath);
+    await fs.access(readPayload.summaryPath);
+
+    const createResult = await runCli([
+      'comment-create', 'page-1', '--space', 'DEMO', '--body-text', 'New comment', '--run-dir', runDir,
+    ], env);
+    assert.equal(createResult.status, 0);
+    const createPayload = parseJsonStdout(createResult);
+    assert.equal(createPayload.action, 'comment-create');
+    await fs.access(createPayload.artifactPath);
+
+    const missingDirResult = await runCli(['comments', 'page-1', '--space', 'DEMO'], env);
+    assert.notEqual(missingDirResult.status, 0);
+    const missingPayload = parseJsonStdout(missingDirResult);
+    assert.equal(missingPayload.status, 'failed');
+    assert.match(missingPayload.reason, /Expected --output-dir/u);
+  } finally {
+    await server.close();
+    await fs.rm(runDir, { recursive: true, force: true });
   }
 });

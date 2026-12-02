@@ -154,6 +154,7 @@ export const confluenceFetchMultipartJson = async (settings, request) => {
   const url = createConfluenceUrl(settings, request);
   const response = await confluenceFetch(settings, url, {
     method: request.method,
+    headers: request.headers,
     body: request.form,
   });
   const text = await response.text();

@@ -10,8 +10,11 @@ import { createServiceSettings } from '../lib/config.js';
 import { createConfluenceService, locatorFromArgument } from '../lib/service.js';
 import { buildTextBody } from './read.js';
 
-const outputDir = (args, usage) =>
-  path.resolve(requireOption(args, 'output-dir', usage) ?? requireOption(args, 'run-dir', usage));
+const outputDir = (args, usage) => {
+  const dir = optionalOption(args, 'output-dir') ?? optionalOption(args, 'run-dir');
+  if (dir === undefined) throw new Error(`Expected --output-dir.\n\n${usage}`);
+  return path.resolve(dir);
+};
 
 const readBodyText = async (args, usage) => {
   const bodyFile = optionalOption(args, 'body-file');
@@ -26,12 +29,12 @@ const bodyFormat = (args) => optionalOption(args, 'body-format') ?? 'storage';
 export const readCommentsCommand = async (args, usage) => {
   const service = createConfluenceService(createServiceSettings());
   const locator = locatorFromArgument(service, args, usage);
+  const directory = path.join(outputDir(args, usage), 'confluence', locator.pageId);
   const comments = await service.readPageComments({
     locator,
     bodyFormat: bodyFormat(args),
     limit: optionalPositiveIntegerOption(args, 'limit', usage),
   });
-  const directory = path.join(outputDir(args, usage), 'confluence', locator.pageId);
   await fs.mkdir(directory, { recursive: true });
   const artifactPath = path.join(directory, 'comments.json');
   const summaryPath = path.join(directory, 'comments.md');
@@ -65,12 +68,15 @@ export const createFooterCommentCommand = async (args, usage) => {
   const locator = locatorFromArgument(service, args, usage);
   const text = await readBodyText(args, usage);
   const format = bodyFormat(args);
+  const outputDirectory = outputDir(args, usage);
+  const operationsRoot = path.join(outputDirectory, 'confluence', locator.pageId, 'comment-operations');
+  await fs.mkdir(operationsRoot, { recursive: true });
   const comment = await service.createFooterComment({
     locator,
     body: buildTextBody(text, format),
   });
   const operationId = `comment-${Date.now()}`;
-  const operationDirectory = path.join(outputDir(args, usage), 'confluence', locator.pageId, 'comment-operations', operationId);
+  const operationDirectory = path.join(operationsRoot, operationId);
   await fs.mkdir(operationDirectory, { recursive: true });
   const artifactPath = path.join(operationDirectory, 'operation.json');
   await fs.writeFile(artifactPath, `${JSON.stringify({

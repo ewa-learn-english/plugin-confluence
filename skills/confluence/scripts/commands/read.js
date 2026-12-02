@@ -1,5 +1,6 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { isRecord, nativeBodyFromPage, renderConfluenceAdfReadableText } from '../lib/adf.js';
 import { optionalOption, optionalPositiveIntegerOption, optionalSpaceKeys, printJson, requireOption } from '../lib/args.js';
 import { createServiceSettings } from '../lib/config.js';
 import { createConfluenceService, locatorFromArgument } from '../lib/service.js';
@@ -17,6 +18,18 @@ const htmlToReadableText = (html) =>
     .replaceAll(/\n{3,}/gu, '\n\n')
     .trim();
 
+const renderAdfPageBody = (page) => {
+  try {
+    const parsed = JSON.parse(page.bodyValue);
+    if (!isRecord(parsed) || parsed.type !== 'doc' || !Array.isArray(parsed.content)) {
+      return page.bodyValue;
+    }
+  } catch {
+    return page.bodyValue;
+  }
+  return renderConfluenceAdfReadableText(nativeBodyFromPage(page));
+};
+
 const renderPageMarkdown = (page) => [
   `# ${page.title}`,
   '',
@@ -26,7 +39,7 @@ const renderPageMarkdown = (page) => [
   ...(page.versionNumber === undefined ? [] : [`Version: ${page.versionNumber}`]),
   '',
   page.bodyFormat === 'atlas_doc_format'
-    ? page.bodyValue
+    ? renderAdfPageBody(page)
     : htmlToReadableText(page.bodyValue),
   '',
 ].join('\n');
